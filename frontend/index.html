@@ -948,34 +948,76 @@ function localReply(raw){
 }
 
 /* Optional full AI via the user's own Gemini key (browser-direct). */
-function aiReply(history, userText){
-  var key = state.settings.apiKey.trim();
-  var model = (state.settings.apiModel || "gemini-2.5-flash").trim();
-  var langName = state.settings.language === "tamil" ? "Tamil (Tamil script)"
-    : state.settings.language === "english" ? "English" : "Tanglish (Tamil written in English letters, friendly spoken style)";
-  var mem = state.memories.map(function(m){ return "- " + m.text; }).join("\n");
-  var system = "You are " + state.settings.assistantName + ", a warm personal assistant" +
-    (state.settings.userName ? " for " + state.settings.userName : "") +
-    ". Reply in the same language and script the user writes in (Tanglish stays Tanglish, Tamil stays Tamil, English stays English); default to " + langName + " if unclear. Answer the actual question directly. Keep replies helpful and natural" +
-    (state.settings.style === "short" ? ", and short." : state.settings.style === "detailed" ? ", with useful detail." : ".") +
-    (mem ? "\nRemember about the user:\n" + mem : "");
-  var contents = history.slice(-12).map(function(m){
-    return { role: m.role === "user" ? "user" : "model", parts:[{ text:m.text }] };
+function geminiContents(history, userText){
+  var raw=(history||[]).slice(-12).map(function(m){
+    return {role:m.role==="user"?"user":"model", text:String(m.text||"").slice(0,4000)};
+  }).filter(function(m){return m.text.trim();});
+  raw.push({role:"user", text:String(userText||"").slice(0,8000)});
+  var out=[];
+  raw.forEach(function(m){
+    if(!out.length && m.role==="model") return; /* drop leading model (welcome msg) */
+    var last=out[out.length-1];
+    if(last && last.role===m.role) last.parts[0].text += "\n" + m.text;
+    else out.push({role:m.role, parts:[{text:m.text}]});
   });
-  contents.push({ role:"user", parts:[{ text:userText }] });
-  return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+  return out;
+}
+function geminiCall(key, model, system, contents){
+  return fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
     method:"POST",
-    headers:{ "Content-Type":"application/json", "x-goog-api-key":key },
-    body: JSON.stringify({ systemInstruction:{ parts:[{ text:system }] }, contents:contents })
+    headers:{"Content-Type":"application/json","x-goog-api-key":key},
+    body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:contents})
   }).then(function(res){
-    if (!res.ok) throw new Error("api " + res.status);
-    return res.json();
-  }).then(function(data){
-    var parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
-    var text = parts ? parts.map(function(p){ return p.text || ""; }).join("") : "";
-    if (!text) throw new Error("empty");
-    return text;
+    return res.json().catch(function(){return {};}).then(function(data){
+      if(!res.ok){
+        var msg=(data&&data.error&&data.error.message)||("HTTP "+res.status);
+        var e=new Error(msg); e.status=res.status; throw e;
+      }
+      var parts=data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts;
+      var text=parts?parts.map(function(x){return x.text||"";}).join(""):"";
+      if(!text){var e2=new Error("Empty reply from Gemini"); e2.status=0; throw e2;}
+      return text;
+    });
   });
+}
+function geminiWithFallback(key, system, contents){
+  var preferred=(state.settings.apiModel||"gemini-2.5-flash").trim();
+  var models=[preferred,"gemini-2.0-flash","gemini-1.5-flash"].filter(function(m,i,a){return m&&a.indexOf(m)===i;});
+  function attempt(i){
+    return geminiCall(key,models[i],system,contents).catch(function(err){
+      var notFound=err.status===404||/not found|not supported/i.test(err.message||"");
+      if(notFound && i+1<models.length) return attempt(i+1);
+      throw err;
+    });
+  }
+  return attempt(0);
+}
+function aiErrorText(err){
+  var lang=state.settings.language;
+  var reason=(err&&err.message)||"unknown error";
+  var hint=/api key|api_key|invalid|permission|403|400/i.test(reason+" "+(err&&err.status))
+    ? (lang==="tamil"?"Key சரியா இருக்கான்னு Settings-ல check பண்ணுங்க, இல்லனா AI Studio-ல இருந்து மறுபடியும் copy பண்ணி paste பண்ணுங்க."
+      :lang==="english"?"Check the key in Settings, or copy it again from AI Studio and paste it."
+      :"Key correct-a irukka nu Settings-la check pannunga, illa AI Studio-la irundhu marupadiyum copy panni paste pannunga.")
+    : /quota|429|resource/i.test(reason+" "+(err&&err.status))
+    ? (lang==="english"?"Free quota may be finished for now — try again later.":"Free quota ippo mudinjirukalam — konjam neram kalichu try pannunga.")
+    : (lang==="english"?"Check your internet and try again.":"Internet check panni marupadiyum try pannunga.");
+  if(lang==="tamil") return "⚠️ AI connect ஆகல, அதான் சரியா reply பண்ண முடியல.\nReason: "+reason+"\n"+hint;
+  if(lang==="english") return "⚠️ AI could not connect, so I can't reply properly yet.\nReason: "+reason+"\n"+hint;
+  return "⚠️ AI connect aagala, adhaan correct-a reply panna mudiyala.\nReason: "+reason+"\n"+hint;
+}
+function aiReply(history,userText){
+  var key=state.settings.apiKey.trim();
+  var langName=state.settings.language==="tamil"?"Tamil (Tamil script)":state.settings.language==="english"?"English":"Tanglish (Tamil written in English letters, friendly spoken style)";
+  var mem=state.memories.map(function(m){return "- "+m.text;}).join("\n");
+  var system="You are "+state.settings.assistantName+", a warm personal assistant"+(state.settings.userName?" for "+state.settings.userName:"")+
+    ". Reply in the same language and script the user writes in (Tanglish stays Tanglish, Tamil stays Tamil, English stays English); default to "+langName+" if unclear. Answer the actual question directly. Keep replies helpful and natural"+
+    (state.settings.style==="short"?", and short.":state.settings.style==="detailed"?", with useful detail.":".")+
+    (mem?"\nRemember about the user:\n"+mem:"");
+  return geminiWithFallback(key,system,geminiContents(history,userText));
+}
+function testGeminiKey(key){
+  return geminiWithFallback(key,"Reply with exactly: OK",[{role:"user",parts:[{text:"Hi"}]}]);
 }
 function backendReply(history, userText){
   var base = (window.QUANTA_API_BASE || "").replace(/\/+$/, "");
@@ -1004,17 +1046,13 @@ function backendReply(history, userText){
     return data.reply;
   });
 }
-function getReply(history, userText){
-  if (state.settings.apiKey.trim()) {
-    /* Own Settings key first; if that fails, try the backend AI before
-       dropping to the offline rule-based reply. */
-    return aiReply(history, userText).catch(function(){ return backendReply(history, userText); })
-      .catch(function(){ return localReply(userText); });
+function getReply(history,userText){
+  if(state.settings.apiKey.trim()){
+    /* Own key set: never mask Gemini errors with unrelated rule replies. */
+    return aiReply(history,userText).catch(function(err){ return aiErrorText(err); });
   }
-  return backendReply(history, userText).catch(function(){
-    return new Promise(function(resolve){
-      setTimeout(function(){ resolve(localReply(userText)); }, 650 + Math.random()*500);
-    });
+  return backendReply(history,userText).catch(function(){
+    return new Promise(function(resolve){ setTimeout(function(){resolve(localReply(userText));},650+Math.random()*500); });
   });
 }
 
@@ -1524,13 +1562,20 @@ function bindChat(){
     var keyInput = document.getElementById("aiSetupKey");
     var key = keyInput ? keyInput.value.trim() : "";
     if (!key) { toast(s().setupEmpty); if (keyInput) keyInput.focus(); return; }
-    state.settings.apiKey = key;
-    if (keyInput) keyInput.value = "";
-    state.aiSetupShow = false;
-    saveState();
-    activeConv().messages.push({ role:"assistant", text:s().setupDone });
-    saveState();
-    render();
+    var btn=document.querySelector("#aiSetupForm button[type=submit]");
+    if(btn){btn.disabled=true;btn.textContent="Checking…";}
+    testGeminiKey(key).then(function(){
+      state.settings.apiKey = key;
+      if (keyInput) keyInput.value = "";
+      state.aiSetupShow = false;
+      activeConv().messages.push({ role:"assistant", text:s().setupDone });
+      saveState(); render();
+    }).catch(function(err){
+      if(btn){btn.disabled=false;}
+      toast(aiErrorText(err).split("\n")[1]||"Key check failed");
+      var card=document.getElementById("aiSetupCard");
+      if(card){var p=document.createElement("p");p.className="hint";p.style.color="#e11d48";p.style.whiteSpace="pre-wrap";p.textContent=aiErrorText(err);card.appendChild(p);}
+    });
   });
   var chatSearch = document.getElementById("chatSearch");
   on(chatSearch, "input", function(){
