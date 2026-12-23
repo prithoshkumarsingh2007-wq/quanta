@@ -1,6 +1,7 @@
 "use strict";
 /* Quanta backend API — plain Node.js, no dependencies. Deploy on Render. */
 const http = require("http");
+const crypto = require("crypto");
 
 const PORT = process.env.PORT || 10000;
 
@@ -232,6 +233,120 @@ async function geminiReply(message, history, language) {
   }
 }
 
+
+/* ---------------- Deploy-on-request (GitHub + Vercel) ----------------
+   POST /api/deploy { title, html, pin }
+   Requires Render env vars: DEPLOY_PIN, GITHUB_TOKEN, VERCEL_TOKEN.
+   The PIN protects the endpoint so only Prithosh can trigger deploys.
+   Token values are only sent in Authorization headers — never logged
+   or returned. Missing config returns names only. */
+const DEPLOY_TIMEOUT_MS = 30000;
+const MAX_HTML_CHARS = 512 * 1024;
+
+function deployMissing() {
+  const missing = [];
+  if (!(process.env.DEPLOY_PIN || "").trim()) missing.push("DEPLOY_PIN");
+  if (!(process.env.GITHUB_TOKEN || "").trim()) missing.push("GITHUB_TOKEN");
+  if (!(process.env.VERCEL_TOKEN || "").trim()) missing.push("VERCEL_TOKEN");
+  return missing;
+}
+function pinMatches(pin) {
+  const expected = (process.env.DEPLOY_PIN || "").trim();
+  const given = String(pin == null ? "" : pin).trim();
+  if (!expected || !given) return false;
+  const a = Buffer.from(given), b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function slugifyTitle(title) {
+  const base = String(title || "quanta-site").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40)
+    .replace(/-+$/g, "");
+  return base || "quanta-site";
+}
+async function apiFetch(fetchImpl, url, options) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), DEPLOY_TIMEOUT_MS);
+  try {
+    const res = await fetchImpl(url, Object.assign({}, options, { signal: ctrl.signal }));
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* empty body */ }
+    return { ok: res.ok, status: res.status, data };
+  } finally { clearTimeout(timer); }
+}
+async function deploySite(body, fetchImpl) {
+  fetchImpl = fetchImpl || fetch;
+  const missing = deployMissing();
+  if (missing.length) return { status: 503, body: { ok: false, error: "deploy_not_configured", missing } };
+  if (!pinMatches(body && body.pin))
+    return { status: 401, body: { ok: false, error: "wrong_pin", message: "Deploy PIN sari illa." } };
+  const html = String((body && body.html) || "");
+  if (!/<html[\s>]/i.test(html) || html.length > MAX_HTML_CHARS)
+    return { status: 400, body: { ok: false, error: "invalid_html", message: "Complete single-file HTML venum (max 512KB)." } };
+
+  const ghHeaders = {
+    "Authorization": "Bearer " + process.env.GITHUB_TOKEN.trim(),
+    "Accept": "application/vnd.github+json",
+    "Content-Type": "application/json",
+    "User-Agent": "quanta-deploy"
+  };
+  const vcHeaders = {
+    "Authorization": "Bearer " + process.env.VERCEL_TOKEN.trim(),
+    "Content-Type": "application/json"
+  };
+  const name = slugifyTitle(body.title) + "-" + crypto.randomBytes(3).toString("hex");
+
+  const me = await apiFetch(fetchImpl, "https://api.github.com/user", { headers: ghHeaders });
+  if (!me.ok || !me.data || !me.data.login)
+    return { status: 502, body: { ok: false, error: "github_auth_failed", message: "GitHub token work aagala (" + me.status + ")." } };
+  const owner = me.data.login;
+
+  const repoRes = await apiFetch(fetchImpl, "https://api.github.com/user/repos", {
+    method: "POST", headers: ghHeaders,
+    body: JSON.stringify({ name, private: false, auto_init: false,
+      description: "Deployed by Quanta" })
+  });
+  if (!repoRes.ok || !repoRes.data)
+    return { status: 502, body: { ok: false, error: "github_repo_failed",
+      message: "GitHub repo create panna mudiyala (" + repoRes.status + ")." } };
+  const repo = repoRes.data;
+  const repoFull = repo.full_name || (owner + "/" + name);
+
+  const putRes = await apiFetch(fetchImpl,
+    "https://api.github.com/repos/" + repoFull + "/contents/index.html", {
+      method: "PUT", headers: ghHeaders,
+      body: JSON.stringify({ message: "Deploy from Quanta",
+        content: Buffer.from(html, "utf8").toString("base64") })
+    });
+  if (!putRes.ok)
+    return { status: 502, body: { ok: false, error: "github_commit_failed",
+      message: "GitHub-la file commit panna mudiyala (" + putRes.status + ").",
+      repo: "https://github.com/" + repoFull } };
+
+  const projRes = await apiFetch(fetchImpl, "https://api.vercel.com/v11/projects", {
+    method: "POST", headers: vcHeaders,
+    body: JSON.stringify({ name, framework: null,
+      gitRepository: { type: "github", repo: repoFull } })
+  });
+  if (!projRes.ok || !projRes.data)
+    return { status: 502, body: { ok: false, error: "vercel_project_failed",
+      message: "Vercel project create panna mudiyala (" + projRes.status + "). GitHub repo ready.",
+      repo: "https://github.com/" + repoFull } };
+
+  const depRes = await apiFetch(fetchImpl, "https://api.vercel.com/v13/deployments", {
+    method: "POST", headers: vcHeaders,
+    body: JSON.stringify({ name, project: projRes.data.id || name, target: "production",
+      gitSource: { type: "github", repoId: repo.id, ref: repo.default_branch || "main" } })
+  });
+  const url = "https://" + name + ".vercel.app";
+  if (!depRes.ok)
+    return { status: 502, body: { ok: false, error: "vercel_deploy_failed",
+      message: "Vercel deploy start panna mudiyala (" + depRes.status + "). Repo ready, Vercel-la import panna link varum.",
+      repo: "https://github.com/" + repoFull, url } };
+  return { status: 200, body: { ok: true, url,
+    repo: "https://github.com/" + repoFull,
+    deployment: (depRes.data && (depRes.data.url ? "https://" + depRes.data.url : depRes.data.id)) || null } };
+}
+
 function send(res, status, body) {
   const data = JSON.stringify(body);
   res.writeHead(status, {
@@ -249,9 +364,28 @@ const server = http.createServer((req, res) => {
     return send(res, 200, {
       ok: true,
       service: "quanta-api",
-      ai: Boolean((process.env.GEMINI_API_KEY || "").trim())
+      ai: Boolean((process.env.GEMINI_API_KEY || "").trim()),
+      deploy: deployMissing().length === 0
     });
 
+
+  if (req.method === "POST" && req.url === "/api/deploy") {
+    let raw = "";
+    req.on("data", (chunk) => { raw += chunk; if (raw.length > 1048576) req.destroy(); });
+    req.on("end", async () => {
+      let body = {};
+      try { body = JSON.parse(raw || "{}"); } catch (e) { /* fall through */ }
+      try {
+        const result = await deploySite(body);
+        return send(res, result.status, result.body);
+      } catch (err) {
+        console.error("Deploy failed:", err && err.message);
+        return send(res, 502, { ok: false, error: "deploy_failed",
+          message: "Deploy panna mudiyala, marupadiyum try pannunga." });
+      }
+    });
+    return;
+  }
   if (req.method === "POST" && req.url === "/api/chat") {
     let raw = "";
     req.on("data", (chunk) => { raw += chunk; if (raw.length > 262144) req.destroy(); });
@@ -287,4 +421,4 @@ if (require.main === module) {
 }
 
 /* Exported for local unit checks; unused when deployed. */
-module.exports = { reply, buildContents, buildGeminiRequest, parseGeminiResponse, geminiReply, server };
+module.exports = { reply, buildContents, buildGeminiRequest, parseGeminiResponse, geminiReply, deploySite, deployMissing, slugifyTitle, server };
