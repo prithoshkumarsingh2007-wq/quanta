@@ -142,8 +142,8 @@
     border-radius:11px; padding:10px; font-weight:700; display:flex; gap:8px; align-items:center; justify-content:center;
   }
   .newchat svg{ width:16px; height:16px; }
-  .chat-col{ display:flex; flex-direction:column; min-width:0; min-height:0; }
-  .messages{ flex:1; overflow-y:auto; padding:2px 2px 14px; display:flex; flex-direction:column; gap:14px; }
+  .chat-col{ display:flex; flex-direction:column; min-width:0; min-height:0; height:100%; }
+  .messages{ flex:1; overflow-y:auto; padding:2px 2px 22px; scroll-padding-bottom:22px; min-height:0; display:flex; flex-direction:column; gap:14px; }
   .messages > *{ flex:none; }
   .hero{
     border-radius:24px; padding:30px 28px; color:#fff; position:relative; overflow:hidden;
@@ -193,7 +193,8 @@
   .typing i:nth-child(2){ animation-delay:.18s; } .typing i:nth-child(3){ animation-delay:.36s; }
   @keyframes blink{ 0%,70%,100%{ opacity:.25; transform:translateY(0);} 35%{ opacity:1; transform:translateY(-3px);} }
   .composer{
-    display:flex; gap:9px; align-items:flex-end; background:var(--surface);
+    display:flex; gap:9px; align-items:flex-end; background:var(--surface); flex:none;
+    position:relative; z-index:5;
     border:1px solid var(--border); border-radius:20px; padding:9px; box-shadow:var(--shadow);
   }
   .composer textarea{
@@ -210,7 +211,7 @@
   .iconbtn.send{ background:var(--grad); color:#fff; }
   .iconbtn.listening{ background:var(--danger); color:#fff; animation:pulse 1.2s infinite; }
   @keyframes pulse{ 0%,100%{ transform:scale(1);} 50%{ transform:scale(1.08);} }
-  .mode-note{ text-align:center; font-size:11.5px; color:var(--dim); margin:7px 0 0; line-height:1.4; }
+  .mode-note{ flex:none; text-align:center; font-size:11.5px; color:var(--dim); margin:7px 0 0; line-height:1.4; }
 
   /* ---------- Cards & forms ---------- */
   .card{
@@ -279,6 +280,68 @@
   .searchbar svg{ position:absolute; left:14px; top:50%; transform:translateY(-50%); width:18px; height:18px; color:var(--dim); }
   .steps{ margin:0; padding-left:22px; line-height:1.75; font-size:14.5px; }
   .steps code{ background:var(--surface2); padding:1px 7px; border-radius:6px; font-size:13px; }
+
+  /* ---------- Hamburger + side drawer (chat history) ---------- */
+  .hamburger{
+    width:44px; height:44px; min-height:44px; border-radius:13px; border:1px solid var(--border);
+    background:var(--surface2); color:var(--accent); display:grid; place-items:center; flex:none;
+  }
+  .hamburger svg{ width:22px; height:22px; }
+  .mobile-top .hamburger{ background:rgb(255 255 255 / .12); border-color:rgb(255 255 255 / .22); color:#fff; }
+  .drawer-backdrop{
+    position:fixed; inset:0; z-index:48; border:0; padding:0; min-height:0;
+    background:rgb(16 8 40 / .55); backdrop-filter:blur(2px);
+    opacity:0; visibility:hidden; transition:opacity .28s ease, visibility .28s;
+  }
+  .drawer-backdrop.open{ opacity:1; visibility:visible; }
+  .drawer{
+    position:fixed; top:0; left:0; bottom:0; z-index:50;
+    width:min(320px, 86vw); display:flex; flex-direction:column; gap:10px;
+    background:var(--surface); color:var(--ink);
+    border-right:1px solid var(--border);
+    box-shadow:24px 0 50px -18px rgb(46 16 101 / .45);
+    padding:max(16px, env(safe-area-inset-top)) 16px calc(16px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    transform:translateX(-105%); transition:transform .32s cubic-bezier(.32,.72,.24,1);
+    visibility:hidden;
+  }
+  .drawer.open{ transform:translateX(0); visibility:visible; }
+  .drawer-head{ display:flex; align-items:center; gap:11px; }
+  .drawer-head .logo{ width:42px; height:42px; border-radius:13px; font-size:20px; }
+  .drawer-head h2{ margin:0; font-size:19px; line-height:1.1; }
+  .drawer-head p{ margin:1px 0 0; font-size:12px; color:var(--dim); }
+  .drawer-close{
+    margin-left:auto; width:42px; height:42px; min-height:42px; border-radius:12px; flex:none;
+    border:1px solid var(--border); background:var(--surface2); color:var(--ink);
+    display:grid; place-items:center;
+  }
+  .drawer-close svg{ width:19px; height:19px; }
+  .drawer-newchat{
+    border:0; border-radius:14px; padding:13px 14px; background:var(--grad); color:#fff;
+    font-weight:800; font-size:15px; display:flex; align-items:center; justify-content:center; gap:9px;
+    box-shadow:var(--shadow);
+  }
+  .drawer-newchat svg{ width:17px; height:17px; }
+  .drawer h3.drawer-label{
+    margin:8px 4px 0; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim);
+  }
+  .drawer .conv-list{ flex:1; overflow-y:auto; min-height:60px; padding-right:2px; }
+  .drawer .conv{ padding:11px 10px; }
+  .drawer-nav{ display:flex; flex-direction:column; gap:3px; border-top:1px solid var(--border); padding-top:10px; }
+  .drawer-nav button{
+    display:flex; align-items:center; gap:12px; width:100%; text-align:left;
+    background:transparent; border:0; color:var(--ink); font-weight:600; font-size:15px;
+    padding:10px 12px; border-radius:12px;
+  }
+  .drawer-nav button svg{ width:20px; height:20px; flex:none; color:var(--accent); }
+  .drawer-nav button:hover{ background:var(--surface2); }
+  .drawer-nav button[aria-current="page"]{ background:var(--accent-soft); color:var(--accent); }
+  .drawer-nav .count{
+    margin-left:auto; background:var(--surface2); color:var(--dim);
+    font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px;
+  }
+  @media (prefers-reduced-motion:reduce){
+    .drawer,.drawer-backdrop{ transition:none; }
+  }
 
   /* ---------- Mobile nav ---------- */
   .mobile-top{ display:none; }
@@ -354,19 +417,19 @@
     .mobile-top h1{ margin:0; font-size:19px; line-height:1.1; }
     .mobile-top p{ margin:1px 0 0; font-size:11.5px; color:#c4b5fd; }
     .mobile-top .spacer{ flex:1; }
-    .topbar{ padding:11px 12px; gap:8px; flex-wrap:nowrap; }
+    .topbar{ padding:8px 10px; gap:7px; flex-wrap:nowrap; }
+    .mobile-top{ padding:9px 12px; }
     .topbar h2{ font-size:16px; white-space:nowrap; }
     .topbar .sub{ display:none; }
     .langseg button{ padding:6px 8px; font-size:12px; }
     .callbtn{ padding:9px 14px; }
     .callbtn .lbl{ display:none; }
-    .view{ padding:16px 14px; }
+    .view{ padding:14px 12px 18px; }
+    .messages{ padding-bottom:26px; }
+    .msg{ max-width:96%; }
+    .bubble{ font-size:15px; }
     .chat-layout{ grid-template-columns:1fr; }
-    .chat-list{ padding:10px; overflow:visible; max-height:none; }
-    .chat-list h3{ display:none; }
-    .conv-list{ flex-direction:row; flex-wrap:wrap; overflow:visible; }
-    .chat-list .conv{ width:auto; flex:0 1 auto; max-width:100%; }
-    .chat-list .newchat{ padding:9px 13px; }
+    .chat-list{ display:none; }
     .msg{ max-width:94%; }
     .hero{ padding:18px; border-radius:20px; }
     .hero .avatar-big{ display:none; }
@@ -427,6 +490,8 @@ var ICONS = {
   micOff:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
   volume:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
   volumeOff:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>',
+  menu:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>',
+  close:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>',
   send:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
   plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
   trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
@@ -445,7 +510,7 @@ tanglish: {
   yourAssistant:"Ungaloda AI assistant", speaks:"Tanglish-la pesum",
   navChat:"Arattai", navGoals:"Ilakku", navIdeas:"Yosanai", navLibrary:"Noolagam", navMemory:"Nyabagam", navSettings:"Amaippu",
   call:"Azhaippu", voiceCallBtn:"Voice call-la pesunga", newChat:"Pudhu arattai", chats:"Arattaigal",
-  deleteChat:"Arattai delete pannu", you:"Neenga", searchChatsPh:"Arattaigal thedu…", noChatResults:"Andha search-ku arattai edhuvum illa.",
+  deleteChat:"Arattai delete pannu", menu:"Menu", closeMenu:"Moodu", chatHistory:"Arattai varalaru", you:"Neenga", searchChatsPh:"Arattaigal thedu…", noChatResults:"Andha search-ku arattai edhuvum illa.",
   welcomeTitle:function(n){ return n ? "Vanakkam, " + n + "!" : "Vanakkam!"; },
   welcomeBody:function(a){ return "Naan " + a + ", ungaloda personal assistant. Kelvi kelunga, day plan podunga, idea thedunga, illa call-la pesunga — Tanglish, English, Tamil epdi venumnaalum."; },
   suggestions:["Enakku oru nalla day plan sollu","Oru pudhu business idea sollu","English pesa practice panna help pannu","Health-a iruka simple tips sollu","Oru chinna kadhai sollu","En ilakkugalukku oru plan podu"],
@@ -498,7 +563,7 @@ english: {
   yourAssistant:"Your AI assistant", speaks:"Speaks English",
   navChat:"Chat", navGoals:"Goals", navIdeas:"Ideas", navLibrary:"Library", navMemory:"Memory", navSettings:"Settings",
   call:"Call", voiceCallBtn:"Talk on a voice call", newChat:"New chat", chats:"Chats",
-  deleteChat:"Delete chat", you:"You", searchChatsPh:"Search chats…", noChatResults:"No chats match that search.",
+  deleteChat:"Delete chat", menu:"Menu", closeMenu:"Close menu", chatHistory:"Chat history", you:"You", searchChatsPh:"Search chats…", noChatResults:"No chats match that search.",
   welcomeTitle:function(n){ return n ? "Hello, " + n + "!" : "Hello!"; },
   welcomeBody:function(a){ return "I'm " + a + ", your personal assistant. Ask a question, plan your day, explore an idea, or just talk on a call — in English, Tanglish or Tamil."; },
   suggestions:["Give me a good day plan","Give me a new business idea","Help me practice speaking English","Simple tips to stay healthy","Tell me a short story","Make a plan for my goals"],
@@ -551,7 +616,7 @@ tamil: {
   yourAssistant:"உங்கள் AI உதவியாளர்", speaks:"தமிழில் பேசும்",
   navChat:"அரட்டை", navGoals:"இலக்கு", navIdeas:"யோசனை", navLibrary:"நூலகம்", navMemory:"நினைவு", navSettings:"அமைப்பு",
   call:"அழைப்பு", voiceCallBtn:"குரல் அழைப்பில் பேசுங்கள்", newChat:"புதிய அரட்டை", chats:"அரட்டைகள்",
-  deleteChat:"அரட்டையை நீக்கு", you:"நீங்கள்", searchChatsPh:"அரட்டைகளில் தேடு…", noChatResults:"அந்தத் தேடலுக்கு அரட்டை எதுவும் இல்லை.",
+  deleteChat:"அரட்டையை நீக்கு", menu:"மெனு", closeMenu:"மெனுவை மூடு", chatHistory:"அரட்டை வரலாறு", you:"நீங்கள்", searchChatsPh:"அரட்டைகளில் தேடு…", noChatResults:"அந்தத் தேடலுக்கு அரட்டை எதுவும் இல்லை.",
   welcomeTitle:function(n){ return n ? "வணக்கம், " + n + "!" : "வணக்கம்!"; },
   welcomeBody:function(a){ return "நான் " + a + ", உங்கள் தனிப்பட்ட உதவியாளர். கேள்வி கேளுங்கள், நாளைத் திட்டமிடுங்கள், யோசனை தேடுங்கள், அல்லது அழைப்பில் பேசுங்கள் — தமிழ், ஆங்கிலம், Tanglish எப்படி வேண்டுமானாலும்."; },
   suggestions:["எனக்கு ஒரு நல்ல நாள் திட்டம் சொல்லு","ஒரு புதிய தொழில் யோசனை சொல்லு","ஆங்கிலம் பேச பயிற்சி செய்ய உதவு","ஆரோக்கியமாக இருக்க எளிய குறிப்புகள் சொல்லு","ஒரு சிறிய கதை சொல்லு","என் இலக்குகளுக்கு ஒரு திட்டம் போடு"],
@@ -620,7 +685,7 @@ var state = {
   conversations:[{ id:uid++, title:"", messages:[] }],
   activeConvId:1,
   goals:[], ideas:[], library:[], memories:[],
-  libQuery:"", chatQuery:"", typing:false, dictating:false
+  libQuery:"", chatQuery:"", drawerQuery:"", drawerOpen:false, typing:false, dictating:false
 };
 state.activeConvId = state.conversations[0].id;
 function saveState(){
@@ -737,7 +802,12 @@ function localReply(raw){
     thanks:["Welcome! Vera edhavadhu venumna kelunga. 😊"],
     bye:["Seri, paakalaam! Nalla day amaia vaazhthukkal. 👋"],
     help:["Ennala idhellam panna mudiyum:\n\n💬 Arattai — kelvi, plan, yosanai, kadhai\n📞 Voice call — mela Azhaippu button\n🎯 Ilakkugal — track panna\n💡 Yosanaigal & Noolagam — notes save panna\n🧠 Nyabagam — unga vishayangal nyabagam vechuka\n\nEnna try pannalam?"],
-    fallback:["Puriyudhu. Adha pathi konjam detail-a sollunga, naan help pandren. Illa day plan, business idea, health tips, kadhai — edhavadhu try pannalama?","Seri! Adhukku naan enna panna venum-nu konjam clear-a sollunga. Example: 'enakku oru plan podu' illa 'idea sollu'."]
+    study:["Padippu plan — simple-a, aana effective-a:\n\n📚 1. Mudhal-la enna padikanum-nu list podunga (subject / chapter)\n⏰ 2. 25 mins padippu + 5 mins break (Pomodoro) — phone silent-la veinga\n✍️ 3. Padichadha unga sondha vaarthai-la oru notebook-la ezhudhunga\n🔁 4. Adutha naal 10 mins revision — marakka maatinga\n❓ 5. Puriyaadha idathula mark panni, enakku kelunga, naan easy-a explain pandren\n\nEnna subject / exam-ku padikiringa? Sollunga, adha vechu daily timetable poduren."],
+    leaveLetter:["Leave letter ready! Idha copy panni unga details fill pannunga:\n\nRespected Sir/Madam,\n\nI am [unga peru], studying/working in [class / department]. Due to [reason — fever / family function / personal work], I will not be able to attend on [date] . Kindly grant me leave for [number] day(s). I will complete the missed work after returning.\n\nThank you.\nYours faithfully,\n[Unga peru]\n[Date]\n\nPeru, reason, date sollunga — naan full-a fill panni ready panni tharen."],
+    writing:["Writing help ready! Enna ezhudhanum-nu sollunga:\n\n✉️ Leave letter / application\n📝 Essay / paragraph (school, exam)\n💬 Message — friend, teacher, illa office-ku\n🎂 Wishes — birthday, congratulations\n\nTopic-um, yaaruku, evlo perusa venum-nu sollunga. Naan full-a ezhudhi tharen, neenga copy panni use pannalam."],
+    coding:["Coding help pannalam! 💻\n\nEnna build panna poringa-nu sollunga:\n• Website / web app (HTML, CSS, JavaScript)\n• Python / Java / C program\n• Error fix panna (error message-a paste pannunga)\n• Concept puriya (eg: loop, function, API na enna)\n\nExample: 'HTML-la oru login page code kodu' illa 'Python-la calculator program kodu' nu kelunga — code-um, adhu eppadi work aagum-nu explanation-um tharen."],
+    idea:["Pudhu idea venuma? Indha 3-la onnu pick pannunga:\n\n💡 1. Daily habit tracker app — unga friends-um use pannalam\n📱 2. Small shops-ku WhatsApp/Instagram marketing service\n🎥 3. Tanglish-la tech tips YouTube / Reels channel\n\nEdhu pudichiruku? Adha eppadi start panna, enna venum, first step enna — ellame detail-a plan poduren."],
+    fallback:["Puriyudhu! Adha pathi innum konjam detail sollunga, naan correct-a help pandren.\n\nExample-a ippadi kelunga:\n• 'Enakku oru day plan podu'\n• 'Leave letter ezhudhi kodu'\n• 'Padikka oru timetable podu'\n• 'Oru business idea sollu'\n• 'HTML code kodu'\n\nNeenga enna panna ninaikiringa?"]
   },
   english:{
     greet:["Hello" + (name?", "+name:"") + "! How are you? How can I help?","Hey" + (name?" "+name:"") + "! What's the plan for today?"],
@@ -760,7 +830,12 @@ function localReply(raw){
     thanks:["You're welcome! Ask me anything else. 😊"],
     bye:["See you soon! Have a great day. 👋"],
     help:["Here's what I can do:\n\n💬 Chat — questions, plans, ideas, stories\n📞 Voice call — the Call button above\n🎯 Goals — track them\n💡 Ideas & Library — save notes\n🧠 Memory — remember your things\n\nWhat shall we try?"],
-    fallback:["I understand. Tell me a little more and I'll help. Or shall we try a day plan, a business idea, health tips or a story?","Okay! Tell me clearly what you'd like me to do — for example 'make me a plan' or 'give me an idea'."]
+    study:["Here's a simple but effective study plan:\n\n📚 1. List what you need to study (subject / chapters)\n⏰ 2. Study 25 minutes + 5 minutes break (Pomodoro) — keep the phone silent\n✍️ 3. Write what you learned in your own words in a notebook\n🔁 4. Revise for 10 minutes the next day — you won't forget\n❓ 5. Mark what you didn't understand and ask me — I'll explain it simply\n\nWhich subject or exam are you preparing for? Tell me and I'll make a daily timetable."],
+    leaveLetter:["Your leave letter is ready — copy it and fill in your details:\n\nRespected Sir/Madam,\n\nI am [your name], studying/working in [class / department]. Due to [reason — fever / family function / personal work], I will not be able to attend on [date]. Kindly grant me leave for [number] day(s). I will complete the missed work after returning.\n\nThank you.\nYours faithfully,\n[Your name]\n[Date]\n\nTell me your name, reason and date — I'll fill it in completely for you."],
+    writing:["I can help you write! Tell me what you need:\n\n✉️ Leave letter / application\n📝 Essay / paragraph (school, exam)\n💬 A message — to a friend, teacher, or office\n🎂 Wishes — birthday, congratulations\n\nTell me the topic, who it's for, and how long it should be. I'll write the full thing — just copy and use it."],
+    coding:["Let's code! 💻\n\nTell me what you want to build:\n• A website / web app (HTML, CSS, JavaScript)\n• A Python / Java / C program\n• Fix an error (paste the error message)\n• Understand a concept (e.g. what is a loop, function, API)\n\nFor example, ask: 'Give me HTML code for a login page' or 'Python calculator program' — I'll give the code plus an explanation of how it works."],
+    idea:["Want a fresh idea? Pick one of these 3:\n\n💡 1. A daily habit tracker app — your friends can use it too\n📱 2. WhatsApp/Instagram marketing service for small shops\n🎥 3. A Tanglish tech-tips YouTube / Reels channel\n\nWhich one do you like? I'll plan it in detail — how to start, what you need, and the first step."],
+    fallback:["Got it! Tell me a little more detail and I'll help you properly.\n\nFor example, you can ask:\n• 'Make me a day plan'\n• 'Write a leave letter'\n• 'Make a study timetable'\n• 'Give me a business idea'\n• 'Give me HTML code'\n\nWhat would you like to do?"]
   },
   tamil:{
     greet:["வணக்கம்" + (name?", "+name:"") + "! எப்படி இருக்கிறீர்கள்? என்ன உதவி வேண்டும்?","வணக்கம்" + (name?" "+name:"") + "! சொல்லுங்கள், இன்று என்ன திட்டம்?"],
@@ -783,7 +858,12 @@ function localReply(raw){
     thanks:["வரவேற்கிறேன்! வேறு ஏதாவது வேண்டுமானால் கேளுங்கள். 😊"],
     bye:["சரி, பார்க்கலாம்! நல்ல நாள் அமைய வாழ்த்துகள். 👋"],
     help:["என்னால் இவற்றைச் செய்ய முடியும்:\n\n💬 அரட்டை — கேள்வி, திட்டம், யோசனை, கதை\n📞 குரல் அழைப்பு — மேலே உள்ள அழைப்பு பொத்தான்\n🎯 இலக்குகள் — கண்காணிக்க\n💡 யோசனைகள் & நூலகம் — குறிப்புகள் சேமிக்க\n🧠 நினைவு — உங்கள் விஷயங்களை நினைவில் வைக்க\n\nஎன்ன முயற்சி செய்யலாம்?"],
-    fallback:["புரிகிறது. அதைப் பற்றி கொஞ்சம் விவரமாகச் சொல்லுங்கள், உதவுகிறேன். அல்லது நாள் திட்டம், தொழில் யோசனை, ஆரோக்கியக் குறிப்புகள், கதை — ஏதாவது முயற்சி செய்யலாமா?","சரி! நான் என்ன செய்ய வேண்டும் என்று தெளிவாகச் சொல்லுங்கள் — எடுத்துக்காட்டாக 'எனக்கு ஒரு திட்டம் போடு' அல்லது 'யோசனை சொல்லு'."]
+    study:["படிப்புத் திட்டம் — எளிமையாக, ஆனால் பயனுள்ளதாக:\n\n📚 1. என்ன படிக்க வேண்டும் என்று பட்டியல் போடுங்கள் (பாடம் / அத்தியாயம்)\n⏰ 2. 25 நிமிடம் படிப்பு + 5 நிமிடம் இடைவேளை — phone silent-இல் வையுங்கள்\n✍️ 3. படித்ததை உங்கள் சொந்த வார்த்தையில் notebook-இல் எழுதுங்கள்\n🔁 4. அடுத்த நாள் 10 நிமிடம் revision — மறக்க மாட்டீர்கள்\n❓ 5. புரியாத இடத்தைக் குறித்து என்னிடம் கேளுங்கள், எளிமையாக விளக்குகிறேன்\n\nஎந்தப் பாடம் / தேர்வுக்குப் படிக்கிறீர்கள்? சொல்லுங்கள், தினசரி அட்டவணை போடுகிறேன்."],
+    leaveLetter:["விடுப்பு கடிதம் தயார்! இதை copy செய்து உங்கள் விவரங்களை நிரப்புங்கள்:\n\nRespected Sir/Madam,\n\nI am [உங்கள் பெயர்], studying/working in [class / department]. Due to [காரணம் — fever / family function / personal work], I will not be able to attend on [date]. Kindly grant me leave for [number] day(s). I will complete the missed work after returning.\n\nThank you.\nYours faithfully,\n[உங்கள் பெயர்]\n[Date]\n\nபெயர், காரணம், தேதி சொல்லுங்கள் — முழுமையாக நிரப்பித் தருகிறேன்."],
+    writing:["எழுத உதவுகிறேன்! என்ன எழுத வேண்டும் என்று சொல்லுங்கள்:\n\n✉️ விடுப்பு கடிதம் / விண்ணப்பம்\n📝 கட்டுரை / பத்தி (பள்ளி, தேர்வு)\n💬 செய்தி — நண்பர், ஆசிரியர், அலுவலகத்திற்கு\n🎂 வாழ்த்துகள் — பிறந்தநாள், பாராட்டு\n\nதலைப்பு, யாருக்கு, எவ்வளவு பெரிதாக வேண்டும் என்று சொல்லுங்கள். முழுமையாக எழுதித் தருகிறேன்."],
+    coding:["Coding உதவி செய்யலாம்! 💻\n\nஎன்ன உருவாக்கப் போகிறீர்கள் என்று சொல்லுங்கள்:\n• Website / web app (HTML, CSS, JavaScript)\n• Python / Java / C program\n• Error சரிசெய்ய (error message-ஐ paste செய்யுங்கள்)\n• Concept புரிய (எ.கா: loop, function, API என்றால் என்ன)\n\nஎடுத்துக்காட்டு: 'HTML-இல் login page code கொடு' அல்லது 'Python calculator program கொடு' என்று கேளுங்கள் — code-உம் விளக்கமும் தருகிறேன்."],
+    idea:["புதிய யோசனை வேண்டுமா? இந்த 3-இல் ஒன்றைத் தேர்ந்தெடுங்கள்:\n\n💡 1. தினசரி பழக்க tracker app — நண்பர்களும் பயன்படுத்தலாம்\n📱 2. சிறு கடைகளுக்கு WhatsApp/Instagram marketing சேவை\n🎥 3. Tanglish tech tips YouTube / Reels channel\n\nஎது பிடித்திருக்கிறது? எப்படித் தொடங்குவது, என்ன வேண்டும், முதல் படி என்ன — எல்லாம் விரிவாகத் திட்டமிடுகிறேன்."],
+    fallback:["புரிகிறது! அதைப் பற்றி இன்னும் கொஞ்சம் விவரம் சொல்லுங்கள், சரியாக உதவுகிறேன்.\n\nஎடுத்துக்காட்டாக இப்படிக் கேளுங்கள்:\n• 'எனக்கு ஒரு நாள் திட்டம் போடு'\n• 'விடுப்பு கடிதம் எழுதிக் கொடு'\n• 'படிக்க ஒரு அட்டவணை போடு'\n• 'ஒரு தொழில் யோசனை சொல்லு'\n• 'HTML code கொடு'\n\nநீங்கள் என்ன செய்ய நினைக்கிறீர்கள்?"]
   }
   }[lang];
 
@@ -794,6 +874,10 @@ function localReply(raw){
   else if (has(t, ["un peru","your name","உன் பெயர்","who are you","ne yaaru","nee yaaru","நீ யார்"])) reply = pick(R.who);
   else if (has(t, ["time enna","what time","நேரம் என்ன","mani enna","மணி என்ன"])) reply = pick(R.time);
   else if (has(t, ["date enna","today date","இன்று தேதி","enna kilamai","என்ன கிழமை"])) reply = pick(R.date);
+  else if (has(t, ["leave letter","leave application","விடுப்பு கடிதம்","viduppu","permission letter"])) reply = pick(R.leaveLetter);
+  else if (has(t, ["essay","katturai","கட்டுரை","letter ezhudhu","write a","ezhudhi kodu","message ezhudhu","application ezhudhu"])) reply = pick(R.writing);
+  else if (has(t, ["code","coding","program","python","javascript","html","css","java ","error fix","website build","app build"])) reply = pick(R.coding);
+  else if (has(t, ["padippu","padikka","study","exam","timetable","படிப்பு","தேர்வு","homework","subject"])) reply = pick(R.study);
   else if (has(t, ["day plan","நாள் திட்டம்","inniku plan","today plan","schedule"])) reply = pick(R.dayPlan);
   else if (has(t, ["business","தொழில்","startup","earn","sambadhik","சம்பாதிக்க"])) reply = pick(R.business);
   else if (has(t, ["english pesa","english practice","ஆங்கிலம் பேச","speak english","english kathuk"])) reply = pick(R.english);
@@ -805,7 +889,7 @@ function localReply(raw){
   else if (has(t, ["thanks","thank you","nandri","நன்றி","super","nalla iruku","நன்றாக"])) reply = pick(R.thanks);
   else if (has(t, ["bye","paakalaam","பார்க்கலாம்","good night","goodnight"])) reply = pick(R.bye);
   else if (has(t, ["help","enna panna mudiyum","என்ன செய்ய","features"])) reply = pick(R.help);
-  else if (has(t, ["idea","யோசனை"])) reply = pick(R.business);
+  else if (has(t, ["idea","யோசனை"])) reply = pick(R.idea);
   else if (has(t, ["plan","திட்டம்"])) reply = pick(R.dayPlan);
   else reply = pick(R.fallback);
 
@@ -897,6 +981,42 @@ function langSegHTML(){
       return '<button type="button" data-lang="' + l.id + '" aria-pressed="' + (state.settings.language===l.id) + '">' + l.label + '</button>';
     }).join("") + '</div>';
 }
+function drawerHTML(){
+  var st = s(), a = state.settings.assistantName || "Quanta";
+  var q = (state.drawerQuery || "").toLowerCase();
+  var visibleConvs = state.conversations.filter(function(c){
+    if (!q) return true;
+    if ((c.title || "").toLowerCase().indexOf(q) !== -1) return true;
+    return c.messages.some(function(m){ return m.text.toLowerCase().indexOf(q) !== -1; });
+  });
+  var list = visibleConvs.map(function(c){
+    var title = c.title || st.untitled;
+    return '<div class="conv" role="button" tabindex="0" data-drawer-conv="' + c.id + '"' +
+      (c.id===state.activeConvId && state.view==="chat" ? ' aria-current="true"' : '') + '><span>' + esc(title) + '</span>' +
+      '<button type="button" class="del" data-drawer-del-conv="' + c.id + '" aria-label="' + esc(st.deleteChat) + '">' + icon("trash") + '</button></div>';
+  }).join("");
+  var nav = NAV.map(function(n){
+    var c = n.count ? n.count() : 0;
+    return '<button type="button" data-view="' + n.view + '"' +
+      (state.view===n.view ? ' aria-current="page"' : '') + '>' + icon(n.icon) +
+      '<span>' + esc(st[n.key]) + '</span>' + (c ? '<span class="count">' + c + '</span>' : '') + '</button>';
+  }).join("");
+  return '<button type="button" class="drawer-backdrop' + (state.drawerOpen ? ' open' : '') + '" data-close-drawer aria-label="' + esc(st.closeMenu) + '" tabindex="-1"></button>' +
+    '<aside class="drawer' + (state.drawerOpen ? ' open' : '') + '" aria-label="' + esc(st.menu) + '" aria-hidden="' + (!state.drawerOpen) + '"' + (state.drawerOpen ? '' : ' inert') + '>' +
+      '<div class="drawer-head"><div class="logo" aria-hidden="true">' + esc(a.slice(0,1).toUpperCase()) + '</div>' +
+        '<div><h2>' + esc(a) + '</h2><p>' + esc(st.yourAssistant) + '</p></div>' +
+        '<button type="button" class="drawer-close" data-close-drawer aria-label="' + esc(st.closeMenu) + '">' + icon("close") + '</button></div>' +
+      '<button type="button" class="drawer-newchat" id="drawerNewChat">' + icon("plus") + esc(st.newChat) + '</button>' +
+      '<div class="chat-search">' + icon("search") +
+        '<input id="drawerSearch" value="' + esc(state.drawerQuery) + '" placeholder="' + esc(st.searchChatsPh) + '" aria-label="' + esc(st.searchChatsPh) + '" autocomplete="off" /></div>' +
+      '<h3 class="drawer-label">' + esc(st.chatHistory) + '</h3>' +
+      '<div class="conv-list">' + (list || '<p class="no-chats">' + esc(st.noChatResults) + '</p>') + '</div>' +
+      '<nav class="drawer-nav" aria-label="Main">' + nav + '</nav>' +
+    '</aside>';
+}
+function hamburgerHTML(){
+  return '<button type="button" class="hamburger" data-menu aria-label="' + esc(s().menu) + '" aria-expanded="' + state.drawerOpen + '">' + icon("menu") + '</button>';
+}
 function render(){
   var st = s(), a = state.settings.assistantName || "Quanta";
   document.documentElement.lang = state.settings.language === "tamil" ? "ta" : "en";
@@ -926,17 +1046,17 @@ function render(){
       '<p class="rail-foot">' + esc(st.railTip) + '</p>' +
     '</aside>' +
     '<div class="main">' +
-      '<div class="mobile-top"><div class="logo" aria-hidden="true">' + esc(a.slice(0,1).toUpperCase()) + '</div>' +
+      '<div class="mobile-top">' + hamburgerHTML() + '<div class="logo" aria-hidden="true">' + esc(a.slice(0,1).toUpperCase()) + '</div>' +
         '<div><h1>' + esc(a) + '</h1><p>' + esc(st.yourAssistant) + '</p></div><div class="spacer"></div>' +
         '<button type="button" class="callbtn" data-call aria-label="' + esc(st.voiceCallBtn) + '">' + icon("phone") + '<span class="lbl">' + esc(st.call) + '</span></button>' +
       '</div>' +
-      '<header class="topbar"><div><h2>' + esc(viewTitle()) + '</h2><p class="sub">' + esc(viewSub()) + '</p></div>' +
+      '<header class="topbar">' + hamburgerHTML() + '<div><h2>' + esc(viewTitle()) + '</h2><p class="sub">' + esc(viewSub()) + '</p></div>' +
         '<div class="spacer"></div>' + langSegHTML() +
         '<button type="button" class="callbtn" data-call>' + icon("phone") + '<span class="lbl">' + esc(st.call) + '</span></button>' +
       '</header>' +
       '<main class="view" id="view">' + viewHTML() + '</main>' +
       '<nav class="bottomnav" aria-label="Main">' + bottomHTML + '</nav>' +
-    '</div>';
+    '</div>' + drawerHTML();
   bindCommon();
   bindView();
   if (state.view === "chat") scrollMessages();
@@ -1143,8 +1263,57 @@ function all(sel){ return Array.prototype.slice.call(document.querySelectorAll(s
 
 function bindCommon(){
   all("[data-view]").forEach(function(b){
-    b.addEventListener("click", function(){ state.view = b.getAttribute("data-view"); render(); });
+    b.addEventListener("click", function(){ state.view = b.getAttribute("data-view"); state.drawerOpen = false; render(); });
   });
+  all("[data-menu]").forEach(function(b){
+    b.addEventListener("click", function(){ state.drawerOpen = !state.drawerOpen; render(); });
+  });
+  all("[data-close-drawer]").forEach(function(b){
+    b.addEventListener("click", function(){ state.drawerOpen = false; render(); });
+  });
+  on(document.getElementById("drawerNewChat"), "click", function(){
+    var c = { id:uid++, title:"", messages:[] };
+    state.conversations.unshift(c);
+    state.activeConvId = c.id;
+    state.chatQuery = ""; state.drawerQuery = "";
+    state.view = "chat"; state.drawerOpen = false;
+    render();
+  });
+  var drawerSearch = document.getElementById("drawerSearch");
+  on(drawerSearch, "input", function(){
+    state.drawerQuery = drawerSearch.value;
+    var pos = drawerSearch.selectionStart;
+    render();
+    var again = document.getElementById("drawerSearch");
+    if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (err) {} }
+  });
+  all("[data-drawer-conv]").forEach(function(el){
+    function open(e){
+      if (e.target.closest("[data-drawer-del-conv]")) return;
+      state.activeConvId = Number(el.getAttribute("data-drawer-conv"));
+      state.view = "chat"; state.drawerOpen = false;
+      render();
+    }
+    el.addEventListener("click", open);
+    el.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(e); } });
+  });
+  all("[data-drawer-del-conv]").forEach(function(b){
+    b.addEventListener("click", function(e){
+      e.stopPropagation();
+      var id = Number(b.getAttribute("data-drawer-del-conv"));
+      state.conversations = state.conversations.filter(function(c){ return c.id !== id; });
+      if (!state.conversations.length) state.conversations = [{ id:uid++, title:"", messages:[] }];
+      if (state.activeConvId === id) state.activeConvId = state.conversations[0].id;
+      toast(s().deleted);
+      render();
+    });
+  });
+  if (!window.__quantaDrawerEsc) {
+    window.__quantaDrawerEsc = true;
+    document.addEventListener("keydown", function(e){
+      if (e.key === "Escape" && state.drawerOpen) { state.drawerOpen = false; render(); }
+    });
+  }
   all("[data-lang]").forEach(function(b){
     b.addEventListener("click", function(){
       state.settings.language = b.getAttribute("data-lang");
