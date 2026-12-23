@@ -735,7 +735,7 @@ var state = {
   activeConvId:1,
   goals:[], ideas:[], library:[], memories:[],
   libQuery:"", chatQuery:"", drawerQuery:"", drawerOpen:false, typing:false, dictating:false,
-  backendAi:null, aiSetupShow:false, aiSetupDismissed:false
+  backendAi:null, aiSetupShow:false, aiSetupDismissed:false, streamText:"", streamConvId:null
 };
 state.activeConvId = state.conversations[0].id;
 function saveState(){
@@ -985,32 +985,129 @@ function geminiContents(history, userText){
   });
   return out;
 }
-function geminiCall(key, model, system, contents, opts, noThinkingRetry){
+function geminiBody(model, system, contents, opts, noThinkingRetry){
   opts = opts || {};
   var gen = { temperature:0.7, maxOutputTokens:opts.maxOutputTokens || 1024 };
   /* Thinking adds big latency on 2.5/3 flash models; chat replies don't need it. */
   if (!noThinkingRetry && /gemini-(2\.5|3)/.test(model) && /flash/.test(model)) {
     gen.thinkingConfig = { thinkingBudget:0 };
   }
+  return {body:{systemInstruction:{parts:[{text:system}]},contents:contents,generationConfig:gen}, gen:gen};
+}
+function geminiText(data){
+  var parts=data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts;
+  return parts?parts.map(function(x){return x.text||"";}).join(""):"";
+}
+function isNetworkError(err){
+  return !!err && (err.name==="TypeError" || /failed to fetch|network|load failed/i.test(err.message||""));
+}
+function sleepMs(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+/* Retry transient network failures (Failed to fetch) up to 2 times
+   with short backoff before giving up / trying the next model. */
+function withNetworkRetry(fn){
+  function attempt(n){
+    return fn().catch(function(err){
+      if(isNetworkError(err) && !err.partial && n<2){
+        return sleepMs(n===0?400:900).then(function(){ return attempt(n+1); });
+      }
+      throw err;
+    });
+  }
+  return attempt(0);
+}
+function geminiCall(key, model, system, contents, opts){
+  return withNetworkRetry(function(){ return geminiCallOnce(key, model, system, contents, opts); });
+}
+function geminiCallOnce(key, model, system, contents, opts, noThinkingRetry){
+  var req = geminiBody(model, system, contents, opts, noThinkingRetry);
+  var gen = req.gen;
   return fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
     method:"POST",
     headers:{"Content-Type":"application/json","x-goog-api-key":key},
-    body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:contents,generationConfig:gen})
+    body:JSON.stringify(req.body)
   }).then(function(res){
     return res.json().catch(function(){return {};}).then(function(data){
       if(!res.ok){
         var msg=(data&&data.error&&data.error.message)||("HTTP "+res.status);
         if (res.status===400 && gen.thinkingConfig && /thinking|generationconfig/i.test(msg)) {
-          return geminiCall(key, model, system, contents, opts, true);
+          return geminiCallOnce(key, model, system, contents, opts, true);
         }
         var e=new Error(msg); e.status=res.status; throw e;
       }
-      var parts=data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts;
-      var text=parts?parts.map(function(x){return x.text||"";}).join(""):"";
+      var text=geminiText(data);
       if(!text){var e2=new Error("Empty reply from Gemini"); e2.status=0; throw e2;}
       return text;
     });
   });
+}
+/* Streaming reply: tokens render as they arrive so the reply feels
+   instant instead of waiting for the full generation. */
+function geminiStreamCall(key, model, system, contents, opts, onToken){
+  return withNetworkRetry(function(){ return geminiStreamOnce(key, model, system, contents, opts, onToken); });
+}
+function geminiStreamOnce(key, model, system, contents, opts, onToken, noThinkingRetry){
+  var req = geminiBody(model, system, contents, opts, noThinkingRetry);
+  var gen = req.gen;
+  return fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":streamGenerateContent?alt=sse",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","x-goog-api-key":key},
+    body:JSON.stringify(req.body)
+  }).then(function(res){
+    if(!res.ok){
+      return res.json().catch(function(){return {};}).then(function(data){
+        var msg=(data&&data.error&&data.error.message)||("HTTP "+res.status);
+        if (res.status===400 && gen.thinkingConfig && /thinking|generationconfig/i.test(msg)) {
+          return geminiStreamOnce(key, model, system, contents, opts, onToken, true);
+        }
+        var e=new Error(msg); e.status=res.status; throw e;
+      });
+    }
+    if(!res.body || !res.body.getReader){
+      var e0=new Error("Streaming not supported in this browser"); e0.status=0; e0.streamUnsupported=true; throw e0;
+    }
+    var reader=res.body.getReader();
+    var decoder=new TextDecoder();
+    var buffer="", full="";
+    function handleLine(line){
+      line=line.trim();
+      if(line.indexOf("data:")!==0) return;
+      var payload=line.slice(5).trim();
+      if(!payload || payload==="[DONE]") return;
+      var data;
+      try{ data=JSON.parse(payload); }catch(err){ return; }
+      if(data && data.error){
+        var e=new Error(data.error.message||"Stream error");
+        e.status=data.error.code||0; e.partial=full; throw e;
+      }
+      var chunk=geminiText(data);
+      if(chunk){ full+=chunk; if(onToken) onToken(full); }
+    }
+    function pump(){
+      return reader.read().then(function(r){
+        if(r.done){
+          buffer+=decoder.decode();
+          buffer.split(/\r?\n/).forEach(handleLine);
+          if(!full){ var e=new Error("Empty reply from Gemini"); e.status=0; throw e; }
+          return full;
+        }
+        buffer+=decoder.decode(r.value,{stream:true});
+        var lines=buffer.split(/\r?\n/);
+        buffer=lines.pop();
+        lines.forEach(handleLine);
+        return pump();
+      }).catch(function(err){
+        if(full && !err.partial) err.partial=full;
+        throw err;
+      });
+    }
+    return pump();
+  });
+}
+function streamErrorNote(err){
+  var lang=state.settings.language;
+  if(lang==="tamil") return "\n\n⚠️ Reply நடுவுல நின்னுடுச்சு ("+((err&&err.message)||"error")+"). மறுபடியும் கேளுங்க.";
+  if(lang==="english") return "\n\n⚠️ The reply stopped midway ("+((err&&err.message)||"error")+"). Please ask again.";
+  return "\n\n⚠️ Reply naduvula ninnuduchu ("+((err&&err.message)||"error")+"). Marupadiyum kelunga.";
 }
 /* Dynamic model discovery: model names change over time, so ask Google
    which models this key can actually use instead of hard-coding names. */
@@ -1023,7 +1120,7 @@ function pickGeminiModels(models){
   function score(n){
     var v=parseFloat((n.match(/gemini-([0-9.]+)/)||[])[1]||"0");
     var cat=/flash-lite/.test(n)?0:/flash/.test(n)?1:2;
-    return cat*100 - v + (/preview|exp/.test(n)?5:0);
+    return cat*100 - v + (/preview|exp/.test(n)?5:0) + (/-latest$/.test(n)?50:0); /* concrete versions before -latest aliases (slow/unstable) */
   }
   return usable.filter(function(n){return !special(n);})
     .sort(function(a,b){return score(a)-score(b);});
@@ -1067,7 +1164,16 @@ function geminiWithFallback(key, system, contents, opts){
         throw e;
       }
       tried.push(models[i]);
-      return geminiCall(key,models[i],system,contents,opts).then(function(text){
+      var call = (opts && opts.onToken)
+        ? geminiStreamCall(key,models[i],system,contents,opts,opts.onToken).catch(function(err){
+            if(err && err.partial) return err.partial + streamErrorNote(err);
+            /* Streaming failed before any token: fall back to a plain
+               request (skip only errors a retry cannot fix). */
+            if(err && (err.status===400||err.status===401||err.status===403||err.status===429)) throw err;
+            return geminiCall(key,models[i],system,contents,opts);
+          })
+        : geminiCall(key,models[i],system,contents,opts);
+      return call.then(function(text){
         geminiModelCache={key:key,model:models[i],
           candidates:geminiModelCache.key===key?geminiModelCache.candidates:[models[i]]};
         if(state.settings.apiKey.trim()===key){
@@ -1076,7 +1182,7 @@ function geminiWithFallback(key, system, contents, opts){
         }
         return text;
       }).catch(function(err){
-        if(isNotFound(err)&&i+1<models.length) return attempt(i+1);
+        if((isNotFound(err)||isNetworkError(err))&&i+1<models.length) return attempt(i+1);
         err.triedModels=tried.slice(); err.discoveryNote=discoveryNote||"";
         throw err;
       });
@@ -1087,10 +1193,11 @@ function geminiWithFallback(key, system, contents, opts){
      directly — no ListModels round-trip on every refresh/reply.
      Discovery only runs on first use or if that model 404s. */
   if (state.settings.apiKey.trim()===key && state.settings.apiModelVerified &&
-      state.settings.apiModel && state.settings.apiModel!=="gemini-1.5-flash") {
+      state.settings.apiModel && state.settings.apiModel!=="gemini-1.5-flash" &&
+      !/-latest$/.test(state.settings.apiModel)) {
     geminiModelCache={key:key,model:state.settings.apiModel,candidates:[state.settings.apiModel]};
     return attemptList([state.settings.apiModel],"").catch(function(err){
-      if(!isNotFound(err)) throw err;
+      if(!isNotFound(err) && !isNetworkError(err)) throw err;
       state.settings.apiModelVerified=false; saveState();
       return discoverGeminiModel(key,true).then(function(fresh){
         var next=fresh.candidates.filter(function(m){return tried.indexOf(m)===-1;});
@@ -1104,8 +1211,8 @@ function geminiWithFallback(key, system, contents, opts){
     return attemptList(found.candidates.slice(0,4),
       "ListModels found "+found.candidates.length+" usable model(s), first: "+found.model)
       .catch(function(err){
-        if(!isNotFound(err)) throw err;
-        /* 404 despite discovery: rediscover fresh and try again once. */
+        if(!isNotFound(err) && !isNetworkError(err)) throw err;
+        /* 404/network despite discovery: rediscover fresh and try again once. */
         return discoverGeminiModel(key,true).then(function(fresh){
           var next=fresh.candidates.filter(function(m){return tried.indexOf(m)===-1;});
           if(!next.length) throw err;
@@ -1140,7 +1247,7 @@ function aiErrorText(err){
   if(lang==="english") return "⚠️ AI could not connect, so I can't reply properly yet.\nReason: "+reason+tried+disc+"\n"+hint;
   return "⚠️ AI connect aagala, adhaan correct-a reply panna mudiyala.\nReason: "+reason+tried+disc+"\n"+hint;
 }
-function aiReply(history,userText){
+function aiReply(history,userText,onToken){
   var key=state.settings.apiKey.trim();
   var langName=state.settings.language==="tamil"?"Tamil (Tamil script)":state.settings.language==="english"?"English":"Tanglish (Tamil written in English letters, friendly spoken style)";
   var mem=state.memories.map(function(m){return "- "+m.text;}).join("\n");
@@ -1151,7 +1258,7 @@ function aiReply(history,userText){
   var maxTok=isDeployIntent(userText)?8192:
     state.settings.style==="short"?512:
     state.settings.style==="detailed"?2048:1024;
-  return geminiWithFallback(key,system,geminiContents(history,userText),{maxOutputTokens:maxTok});
+  return geminiWithFallback(key,system,geminiContents(history,userText),{maxOutputTokens:maxTok,onToken:onToken});
 }
 function testGeminiKey(key){
   return geminiWithFallback(key,"Reply with exactly: OK",[{role:"user",parts:[{text:"Hi"}]}],{maxOutputTokens:16});
@@ -1183,13 +1290,13 @@ function backendReply(history, userText){
     return data.reply;
   });
 }
-function getReply(history,userText){
+function getReply(history,userText,onToken){
   if(state.settings.apiKey.trim()){
     /* Own key set: never mask Gemini errors with unrelated rule replies. */
-    return aiReply(history,userText).catch(function(err){ return aiErrorText(err); });
+    return aiReply(history,userText,onToken).catch(function(err){ return aiErrorText(err); });
   }
   return backendReply(history,userText).catch(function(){
-    return new Promise(function(resolve){ setTimeout(function(){resolve(localReply(userText));},120); });
+    return localReply(userText);
   });
 }
 
@@ -1459,9 +1566,11 @@ function chatHTML(){
       return '<div class="msg"><div class="avatar" aria-hidden="true">' + esc(a.slice(0,1).toUpperCase()) + '</div>' +
         '<div><p class="who">' + esc(a) + '</p><div class="bubble">' + esc(m.text) + deployBtn + '</div></div></div>';
     }).join("");
-    if (state.typing) {
+    if (state.typing && state.streamConvId === conv.id) {
+      var streamInner = state.streamText ? esc(state.streamText)
+        : '<span class="typing"><i></i><i></i><i></i></span>';
       msgs += '<div class="msg"><div class="avatar" aria-hidden="true">' + esc(a.slice(0,1).toUpperCase()) + '</div>' +
-        '<div><p class="who">' + esc(a) + ' · ' + esc(st.thinking) + '</p><div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div></div></div>';
+        '<div><p class="who">' + esc(a) + (state.streamText ? '' : ' · ' + esc(st.thinking)) + '</p><div class="bubble" id="streamBubble">' + streamInner + '</div></div></div>';
     }
   }
   return '<div class="chat-layout">' +
@@ -1493,7 +1602,11 @@ function sendMessage(text){
   conv.messages.push({ role:"user", text:text });
   if (!conv.title) conv.title = text.length > 34 ? text.slice(0,34) + "…" : text;
   state.typing = true;
+  state.streamText = "";
+  state.streamConvId = conv.id;
   render();
+  var inputEl = document.getElementById("composerInput");
+  if (inputEl) inputEl.focus();
   var promptText = text;
   if (isDeployIntent(text)) {
     var prevHtml = "";
@@ -1503,15 +1616,25 @@ function sendMessage(text){
     var wantsNew = /(create|build|make|pudhu|new|website|site|project|page|app)/i.test(text);
     if (prevHtml && !wantsNew) {
       conv.messages.push({ role:"assistant", text:s().deployReady });
-      state.typing = false; saveState();
+      state.typing = false; state.streamText=""; state.streamConvId=null; saveState();
       if (state.view === "chat") render();
       return;
     }
     promptText = text + "\n\n[System: The user wants this created AND deployed. Reply with a short intro in the user's language, then ONE complete, self-contained single-file HTML page (inline CSS/JS, no external files) inside a ```html code block, then one short line saying to tap the Deploy button below. Make it attractive and fully working.]";
   }
-  getReply(history, promptText).then(function(reply){
+  getReply(history, promptText, function(partial){
+    /* Progressive render: update only the bubble, no full re-render,
+       so the composer stays usable while tokens stream in. */
+    state.streamText = partial;
+    if (state.view === "chat" && state.activeConvId === conv.id) {
+      var bubble = document.getElementById("streamBubble");
+      if (bubble) { bubble.textContent = partial; scrollMessages(); }
+    }
+  }).then(function(reply){
     conv.messages.push({ role:"assistant", text:reply });
     state.typing = false;
+    state.streamText = "";
+    state.streamConvId = null;
     saveState();
     if (state.view === "chat") render();
   });
