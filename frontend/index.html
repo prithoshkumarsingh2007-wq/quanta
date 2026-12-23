@@ -730,7 +730,7 @@ var LANG_KEY = "quanta-language";
 var uid = 1;
 var state = {
   view:"chat",
-  settings:{ assistantName:"Quanta", userName:"Prithosh", language:"tanglish", style:"friendly", theme:"system", apiKey:"", apiModel:"gemini-2.5-flash", deployPin:"" },
+  settings:{ assistantName:"Quanta", userName:"Prithosh", language:"tanglish", style:"friendly", theme:"system", apiKey:"", apiModel:"gemini-2.5-flash", apiModelVerified:false, deployPin:"" },
   conversations:[{ id:uid++, title:"", messages:[] }],
   activeConvId:1,
   goals:[], ideas:[], library:[], memories:[],
@@ -790,6 +790,29 @@ function loadState(){
   state.conversations.forEach(function(c){ if (c.id === state.activeConvId) foundActive = true; });
   if (!foundActive) state.activeConvId = state.conversations[0].id;
   uid = maxId + 1;
+  /* Refresh/load always starts a NEW conversation. Previous chats stay
+     in history; empty duplicates are pruned and one empty chat is
+     reused as the fresh screen (saved only once a message is sent
+     in it, because empty chats are hidden from history lists). */
+  var empty = null;
+  state.conversations = state.conversations.filter(function(c){
+    if (c.messages.length) return true;
+    if (!empty) { empty = c; return true; }
+    return false;
+  });
+  if (!empty) { empty = { id:uid++, title:"", messages:[] }; state.conversations.unshift(empty); }
+  else {
+    state.conversations = state.conversations.filter(function(c){ return c !== empty; });
+    empty.title = "";
+    state.conversations.unshift(empty);
+  }
+  state.activeConvId = empty.id;
+  state.view = "chat";
+  /* A non-default saved model was discovered for this key earlier. */
+  if (state.settings.apiKey && state.settings.apiModel &&
+      state.settings.apiModel !== "gemini-2.5-flash") {
+    state.settings.apiModelVerified = true;
+  }
 }
 loadState();
 function s(){ return STRINGS[state.settings.language]; }
@@ -949,8 +972,8 @@ function localReply(raw){
 
 /* Optional full AI via the user's own Gemini key (browser-direct). */
 function geminiContents(history, userText){
-  var raw=(history||[]).slice(-12).map(function(m){
-    return {role:m.role==="user"?"user":"model", text:String(m.text||"").slice(0,4000)};
+  var raw=(history||[]).slice(-6).map(function(m){
+    return {role:m.role==="user"?"user":"model", text:String(m.text||"").slice(0,2500)};
   }).filter(function(m){return m.text.trim();});
   raw.push({role:"user", text:String(userText||"").slice(0,8000)});
   var out=[];
@@ -962,15 +985,24 @@ function geminiContents(history, userText){
   });
   return out;
 }
-function geminiCall(key, model, system, contents){
+function geminiCall(key, model, system, contents, opts, noThinkingRetry){
+  opts = opts || {};
+  var gen = { temperature:0.7, maxOutputTokens:opts.maxOutputTokens || 1024 };
+  /* Thinking adds big latency on 2.5/3 flash models; chat replies don't need it. */
+  if (!noThinkingRetry && /gemini-(2\.5|3)/.test(model) && /flash/.test(model)) {
+    gen.thinkingConfig = { thinkingBudget:0 };
+  }
   return fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
     method:"POST",
     headers:{"Content-Type":"application/json","x-goog-api-key":key},
-    body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:contents})
+    body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:contents,generationConfig:gen})
   }).then(function(res){
     return res.json().catch(function(){return {};}).then(function(data){
       if(!res.ok){
         var msg=(data&&data.error&&data.error.message)||("HTTP "+res.status);
+        if (res.status===400 && gen.thinkingConfig && /thinking|generationconfig/i.test(msg)) {
+          return geminiCall(key, model, system, contents, opts, true);
+        }
         var e=new Error(msg); e.status=res.status; throw e;
       }
       var parts=data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts;
@@ -988,9 +1020,13 @@ function pickGeminiModels(models){
     return m && m.name && (m.supportedGenerationMethods||[]).indexOf("generateContent")!==-1;
   }).map(function(m){return String(m.name).replace(/^models\//,"");});
   function special(name){return /embedding|image|tts|audio|live|veo|imagen|aqa/i.test(name);}
-  var flash=usable.filter(function(n){return /flash/i.test(n)&&!special(n);});
-  var rest=usable.filter(function(n){return flash.indexOf(n)===-1&&!special(n);});
-  return flash.concat(rest);
+  function score(n){
+    var v=parseFloat((n.match(/gemini-([0-9.]+)/)||[])[1]||"0");
+    var cat=/flash-lite/.test(n)?0:/flash/.test(n)?1:2;
+    return cat*100 - v + (/preview|exp/.test(n)?5:0);
+  }
+  return usable.filter(function(n){return !special(n);})
+    .sort(function(a,b){return score(a)-score(b);});
 }
 function discoverGeminiModel(key,force){
   if(!force&&geminiModelCache.key===key&&geminiModelCache.model){
@@ -1012,14 +1048,15 @@ function discoverGeminiModel(key,force){
       }
       geminiModelCache={key:key,model:candidates[0],candidates:candidates};
       /* Cache the working model in settings/localStorage for the saved key. */
-      if(state.settings.apiKey.trim()===key&&state.settings.apiModel!==candidates[0]){
-        state.settings.apiModel=candidates[0]; saveState();
+      if(state.settings.apiKey.trim()===key){
+        state.settings.apiModel=candidates[0];
+        state.settings.apiModelVerified=true; saveState();
       }
       return geminiModelCache;
     });
   });
 }
-function geminiWithFallback(key, system, contents){
+function geminiWithFallback(key, system, contents, opts){
   var tried=[];
   function isNotFound(err){return err.status===404||/not found|not supported/i.test(err.message||"");}
   function attemptList(models,discoveryNote){
@@ -1030,11 +1067,12 @@ function geminiWithFallback(key, system, contents){
         throw e;
       }
       tried.push(models[i]);
-      return geminiCall(key,models[i],system,contents).then(function(text){
+      return geminiCall(key,models[i],system,contents,opts).then(function(text){
         geminiModelCache={key:key,model:models[i],
           candidates:geminiModelCache.key===key?geminiModelCache.candidates:[models[i]]};
-        if(state.settings.apiKey.trim()===key&&state.settings.apiModel!==models[i]){
-          state.settings.apiModel=models[i]; saveState();
+        if(state.settings.apiKey.trim()===key){
+          state.settings.apiModel=models[i];
+          state.settings.apiModelVerified=true; saveState();
         }
         return text;
       }).catch(function(err){
@@ -1044,6 +1082,23 @@ function geminiWithFallback(key, system, contents){
       });
     }
     return attempt(0);
+  }
+  /* Fast path: a model already verified for the saved key is used
+     directly — no ListModels round-trip on every refresh/reply.
+     Discovery only runs on first use or if that model 404s. */
+  if (state.settings.apiKey.trim()===key && state.settings.apiModelVerified &&
+      state.settings.apiModel && state.settings.apiModel!=="gemini-1.5-flash") {
+    geminiModelCache={key:key,model:state.settings.apiModel,candidates:[state.settings.apiModel]};
+    return attemptList([state.settings.apiModel],"").catch(function(err){
+      if(!isNotFound(err)) throw err;
+      state.settings.apiModelVerified=false; saveState();
+      return discoverGeminiModel(key,true).then(function(fresh){
+        var next=fresh.candidates.filter(function(m){return tried.indexOf(m)===-1;});
+        if(!next.length) throw err;
+        return attemptList(next.slice(0,4),
+          "Rediscovery found "+fresh.candidates.length+" usable model(s), first: "+fresh.model);
+      });
+    });
   }
   return discoverGeminiModel(key,false).then(function(found){
     return attemptList(found.candidates.slice(0,4),
@@ -1093,10 +1148,13 @@ function aiReply(history,userText){
     ". Reply in the same language and script the user writes in (Tanglish stays Tanglish, Tamil stays Tamil, English stays English); default to "+langName+" if unclear. Answer the actual question directly. Keep replies helpful and natural"+
     (state.settings.style==="short"?", and short.":state.settings.style==="detailed"?", with useful detail.":".")+
     (mem?"\nRemember about the user:\n"+mem:"");
-  return geminiWithFallback(key,system,geminiContents(history,userText));
+  var maxTok=isDeployIntent(userText)?8192:
+    state.settings.style==="short"?512:
+    state.settings.style==="detailed"?2048:1024;
+  return geminiWithFallback(key,system,geminiContents(history,userText),{maxOutputTokens:maxTok});
 }
 function testGeminiKey(key){
-  return geminiWithFallback(key,"Reply with exactly: OK",[{role:"user",parts:[{text:"Hi"}]}]);
+  return geminiWithFallback(key,"Reply with exactly: OK",[{role:"user",parts:[{text:"Hi"}]}],{maxOutputTokens:16});
 }
 function backendReply(history, userText){
   var base = (window.QUANTA_API_BASE || "").replace(/\/+$/, "");
@@ -1104,7 +1162,7 @@ function backendReply(history, userText){
   var lang = state.settings.language === "tamil" ? "tamil"
     : state.settings.language === "english" ? "english" : "tanglish";
   /* Send recent turns so the backend AI replies with context. */
-  var recent = (history || []).slice(-10).map(function(m){
+  var recent = (history || []).slice(-6).map(function(m){
     return { role: m.role === "user" ? "user" : "assistant",
              text: String(m.text || "").slice(0, 4000) };
   }).filter(function(m){ return m.text.trim(); });
@@ -1131,7 +1189,7 @@ function getReply(history,userText){
     return aiReply(history,userText).catch(function(err){ return aiErrorText(err); });
   }
   return backendReply(history,userText).catch(function(){
-    return new Promise(function(resolve){ setTimeout(function(){resolve(localReply(userText));},650+Math.random()*500); });
+    return new Promise(function(resolve){ setTimeout(function(){resolve(localReply(userText));},120); });
   });
 }
 
@@ -1224,6 +1282,7 @@ function drawerHTML(){
   var st = s(), a = state.settings.assistantName || "Quanta";
   var q = (state.drawerQuery || "").toLowerCase();
   var visibleConvs = state.conversations.filter(function(c){
+    if (!c.messages.length) return false;
     if (!q) return true;
     if ((c.title || "").toLowerCase().indexOf(q) !== -1) return true;
     return c.messages.some(function(m){ return m.text.toLowerCase().indexOf(q) !== -1; });
@@ -1256,13 +1315,32 @@ function drawerHTML(){
 function hamburgerHTML(){
   return '<button type="button" class="hamburger" data-menu aria-label="' + esc(s().menu) + '" aria-expanded="' + state.drawerOpen + '">' + icon("menu") + '</button>';
 }
-function render(){
+var VIEWS=["chat","goals","ideas","library","memory","settings"];
+function navigateTo(view){
+  if (VIEWS.indexOf(view)===-1) view="chat";
+  var changed = state.view!==view;
+  state.view=view; state.drawerOpen=false;
+  if (changed) { try { history.pushState({view:view},"","#"+view); } catch(err){} }
+  render(true);
+}
+function startNewChat(){
+  var empty=null;
+  state.conversations.forEach(function(c){ if(!empty && !c.messages.length) empty=c; });
+  if (!empty) { empty={ id:uid++, title:"", messages:[] }; }
+  state.conversations=state.conversations.filter(function(c){ return c!==empty; });
+  empty.title="";
+  state.conversations.unshift(empty);
+  state.activeConvId=empty.id;
+  state.chatQuery=""; state.drawerQuery="";
+  navigateTo("chat");
+}
+function render(noSave){
   var st = s(), a = state.settings.assistantName || "Quanta";
   document.documentElement.lang = state.settings.language === "tamil" ? "ta" : "en";
   document.title = a;
   if (state.settings.theme === "system") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme", state.settings.theme);
-  saveState();
+  if (!noSave) saveState();
 
   var navHTML = NAV.map(function(n){
     var c = n.count ? n.count() : 0;
@@ -1338,7 +1416,9 @@ function checkBackendAi(){
       if (!data) return;
       state.backendAi = data.ai === true;
       state.aiSetupShow = data.ai === false && !state.settings.apiKey.trim();
-      if (state.view === "chat") render();
+      var input=document.getElementById("composerInput");
+      if (state.view === "chat" && !state.typing && !state.drawerOpen &&
+          !(input && input.value.trim())) render(true);
     })
     .catch(function(){ if (timer) clearTimeout(timer); });
 }
@@ -1349,6 +1429,7 @@ function chatHTML(){
   var conv = activeConv();
   var q = (state.chatQuery || "").toLowerCase();
   var visibleConvs = state.conversations.filter(function(c){
+    if (!c.messages.length) return false;
     if (!q) return true;
     if ((c.title || "").toLowerCase().indexOf(q) !== -1) return true;
     return c.messages.some(function(m){ return m.text.toLowerCase().indexOf(q) !== -1; });
@@ -1556,27 +1637,33 @@ function all(sel){ return Array.prototype.slice.call(document.querySelectorAll(s
 
 function bindCommon(){
   all("[data-view]").forEach(function(b){
-    b.addEventListener("click", function(){ state.view = b.getAttribute("data-view"); state.drawerOpen = false; render(); });
+    b.addEventListener("click", function(){ navigateTo(b.getAttribute("data-view")); });
   });
   all("[data-menu]").forEach(function(b){
-    b.addEventListener("click", function(){ state.drawerOpen = !state.drawerOpen; render(); });
+    b.addEventListener("click", function(){
+      state.drawerOpen = !state.drawerOpen;
+      if (state.drawerOpen) { try { history.pushState({drawer:true},"","#"+state.view); } catch(err){} }
+      render(true);
+    });
   });
   all("[data-close-drawer]").forEach(function(b){
-    b.addEventListener("click", function(){ state.drawerOpen = false; render(); });
+    b.addEventListener("click", function(){ state.drawerOpen = false; render(true); });
   });
-  on(document.getElementById("drawerNewChat"), "click", function(){
-    var c = { id:uid++, title:"", messages:[] };
-    state.conversations.unshift(c);
-    state.activeConvId = c.id;
-    state.chatQuery = ""; state.drawerQuery = "";
-    state.view = "chat"; state.drawerOpen = false;
-    render();
-  });
+  on(document.getElementById("drawerNewChat"), "click", startNewChat);
+  if (!window.__quantaPopstate) {
+    window.__quantaPopstate = true;
+    window.addEventListener("popstate", function(){
+      if (state.drawerOpen) { state.drawerOpen=false; render(true); return; }
+      var v=(location.hash||"#chat").slice(1);
+      state.view = VIEWS.indexOf(v)===-1 ? "chat" : v;
+      render(true);
+    });
+  }
   var drawerSearch = document.getElementById("drawerSearch");
   on(drawerSearch, "input", function(){
     state.drawerQuery = drawerSearch.value;
     var pos = drawerSearch.selectionStart;
-    render();
+    render(true);
     var again = document.getElementById("drawerSearch");
     if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (err) {} }
   });
@@ -1584,8 +1671,7 @@ function bindCommon(){
     function open(e){
       if (e.target.closest("[data-drawer-del-conv]")) return;
       state.activeConvId = Number(el.getAttribute("data-drawer-conv"));
-      state.view = "chat"; state.drawerOpen = false;
-      render();
+      navigateTo("chat");
     }
     el.addEventListener("click", open);
     el.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(e); } });
@@ -1596,7 +1682,10 @@ function bindCommon(){
       var id = Number(b.getAttribute("data-drawer-del-conv"));
       state.conversations = state.conversations.filter(function(c){ return c.id !== id; });
       if (!state.conversations.length) state.conversations = [{ id:uid++, title:"", messages:[] }];
-      if (state.activeConvId === id) state.activeConvId = state.conversations[0].id;
+      if (state.activeConvId === id) {
+        var next=state.conversations.filter(function(c){return c.messages.length;})[0]||state.conversations[0];
+        state.activeConvId = next.id;
+      }
       toast(s().deleted);
       render();
     });
@@ -1604,7 +1693,7 @@ function bindCommon(){
   if (!window.__quantaDrawerEsc) {
     window.__quantaDrawerEsc = true;
     document.addEventListener("keydown", function(e){
-      if (e.key === "Escape" && state.drawerOpen) { state.drawerOpen = false; render(); }
+      if (e.key === "Escape" && state.drawerOpen) { state.drawerOpen = false; render(true); }
     });
   }
   all("[data-lang]").forEach(function(b){
@@ -1647,6 +1736,7 @@ function bindChat(){
       state.settings.apiKey = key;
       if (geminiModelCache.key === key && geminiModelCache.model) {
         state.settings.apiModel = geminiModelCache.model;
+        state.settings.apiModelVerified = true;
       }
       if (keyInput) keyInput.value = "";
       state.aiSetupShow = false;
@@ -1663,17 +1753,11 @@ function bindChat(){
   on(chatSearch, "input", function(){
     state.chatQuery = chatSearch.value;
     var pos = chatSearch.selectionStart;
-    render();
+    render(true);
     var again = document.getElementById("chatSearch");
     if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (err) {} }
   });
-  on(document.getElementById("newChat"), "click", function(){
-    var c = { id:uid++, title:"", messages:[] };
-    state.conversations.unshift(c);
-    state.activeConvId = c.id;
-    state.chatQuery = "";
-    render();
-  });
+  on(document.getElementById("newChat"), "click", startNewChat);
   all("[data-conv]").forEach(function(el){
     function open(e){
       if (e.target.closest("[data-del-conv]")) return;
@@ -1764,7 +1848,7 @@ function bindLibrary(){
   on(search, "input", function(){
     state.libQuery = search.value;
     var pos = search.selectionStart;
-    render();
+    render(true);
     var again = document.getElementById("libSearch");
     if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (err) {} }
   });
@@ -1819,6 +1903,13 @@ function bindSettings(){
   bindText("setUser", "userName", false);
   bindText("setApiKey", "apiKey", false);
   bindText("setApiModel", "apiModel", false);
+  ["setApiKey","setApiModel"].forEach(function(id){
+    on(document.getElementById(id), "input", function(){
+      state.settings.apiModelVerified=false;
+      geminiModelCache={key:"",model:"",candidates:[]};
+      saveState();
+    });
+  });
   bindText("setDeployPin", "deployPin", false);
   on(document.getElementById("setLang"), "change", function(e){
     state.settings.language = e.target.value; render();
@@ -2049,8 +2140,10 @@ function closeCall(){
   render();
 }
 
-render();
-checkBackendAi();
+try { history.replaceState({view:"chat"},"","#chat"); } catch(err){}
+render(true);
+/* Deferred so it never delays first paint or the first reply. */
+setTimeout(checkBackendAi, 1200);
 </script>
 </body>
 </html>
