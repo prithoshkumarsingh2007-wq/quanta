@@ -234,6 +234,10 @@
     font-weight:700; display:inline-flex; gap:8px; align-items:center; box-shadow:var(--shadow);
   }
   .primary svg{ width:17px; height:17px; }
+  .deploy-btn{ display:inline-flex; align-items:center; gap:8px; margin-top:10px; border:0; cursor:pointer;
+    padding:10px 18px; border-radius:999px; color:#fff; font-weight:700; font-size:14px;
+    background:linear-gradient(135deg,#7c3aed,#db2777); box-shadow:0 6px 18px rgba(168,85,247,.35); }
+  .deploy-btn:disabled{ opacity:.55; cursor:wait; }
   .ghost{
     border:1px solid var(--border); background:var(--surface); border-radius:12px;
     padding:11px 17px; font-weight:700; display:inline-flex; gap:8px; align-items:center;
@@ -546,6 +550,15 @@ tanglish: {
   deployTitle:"Google free domain-la deploy pannunga",
   deploySteps:["Firebase Console-la unga Google account-la sign-in pannunga.","Pudhu project create panni, Hosting enable pannunga.","Indha page-a <code>index.html</code> file-a download pannunga (keezha button).","Hosting-la andha file-a upload/deploy pannunga.","Unga link <code>unga-peru.web.app</code> maari free-a kidaikum — Google-la direct-a open aagum."],
   downloadApp:"index.html download pannu",
+  deployBtn:"🚀 Deploy pannu", deploying:"Deploy pannitu irukken…",
+  deployPinAsk:"Deploy PIN podunga (mudhal thadava mattum keppen)",
+  deployPinLabel:"Deploy PIN", deployPinPh:"Unga deploy PIN",
+  deployHint:"Chat-la 'website create panni deploy pannu' nu sonna, Quanta site ready panni Deploy button kaatum. PIN unga browser-la save aagum.",
+  deployReady:"Site ready! Keezha irukkura Deploy button-a click pannunga, naan live link tharen. 🚀",
+  deployDone:function(u,r){ return "Deploy aayiduchu! 🎉\n\n🌐 Live link: " + u + "\n📦 GitHub repo: " + r + "\n\nLink open aaga konja seconds aagalam."; },
+  deployNotConfigured:"Deploy setup innum mudiyala Prithosh — backend-la tokens (GitHub, Vercel) + PIN set panna dhaan naan direct-a deploy panna mudiyum. Setup mudinja udane indha button work aagum.",
+  deployWrongPin:"PIN sari illa. Settings-la correct deploy PIN podunga, marupadiyum try pannunga.",
+  deployFailed:function(m){ return "Deploy panna mudiyala: " + m + "\nMarupadiyum try pannunga."; },
   sessionNote:"Chats, ilakkugal, yosanaigal, notes, nyabagam, mozhi ellame indha browser-la save aagum (localStorage). Refresh pannalum, marupadiyum open pannalum irukum. API key mattum save aagadhu.",
   saved:"Save aayiduchu", deleted:"Delete panniyachu", added:"Add panniyachu",
   delete:"Delete pannu", save:"Save pannu",
@@ -599,6 +612,15 @@ english: {
   deployTitle:"Deploy on a free Google domain",
   deploySteps:["Sign in to the Firebase Console with your Google account.","Create a new project and enable Hosting.","Download this page as an <code>index.html</code> file (button below).","Upload / deploy that file in Hosting.","You get a free link like <code>your-name.web.app</code> that opens directly in Google."],
   downloadApp:"Download index.html",
+  deployBtn:"🚀 Deploy", deploying:"Deploying…",
+  deployPinAsk:"Enter your deploy PIN (asked only the first time)",
+  deployPinLabel:"Deploy PIN", deployPinPh:"Your deploy PIN",
+  deployHint:"Ask in chat to create and deploy a website — Quanta prepares the site and shows a Deploy button. Your PIN is saved in this browser.",
+  deployReady:"Your site is ready! Tap the Deploy button below and I'll give you the live link. 🚀",
+  deployDone:function(u,r){ return "Deployed! 🎉\n\n🌐 Live link: " + u + "\n📦 GitHub repo: " + r + "\n\nThe link may take a few seconds to go live."; },
+  deployNotConfigured:"Deploy setup isn't finished yet — the backend needs its GitHub/Vercel tokens and PIN set before I can deploy directly. This button will work once that's done.",
+  deployWrongPin:"That PIN isn't right. Put the correct deploy PIN in Settings and try again.",
+  deployFailed:function(m){ return "Couldn't deploy: " + m + "\nPlease try again."; },
   sessionNote:"Chats, goals, ideas, notes, memory and your language are saved in this browser (localStorage), so they are still here after a refresh. Only the API key is never saved.",
   saved:"Saved", deleted:"Deleted", added:"Added",
   delete:"Delete", save:"Save",
@@ -652,6 +674,15 @@ tamil: {
   deployTitle:"Google இலவச domain-இல் deploy செய்யுங்கள்",
   deploySteps:["Firebase Console-இல் உங்கள் Google கணக்கில் உள்நுழையுங்கள்.","புதிய project உருவாக்கி, Hosting-ஐ இயக்குங்கள்.","இந்தப் பக்கத்தை <code>index.html</code> கோப்பாக download செய்யுங்கள் (கீழே உள்ள பொத்தான்).","Hosting-இல் அந்தக் கோப்பை upload/deploy செய்யுங்கள்.","<code>unga-peru.web.app</code> போன்ற இலவச link கிடைக்கும் — Google-இல் நேரடியாகத் திறக்கும்."],
   downloadApp:"index.html download செய்",
+  deployBtn:"🚀 Deploy செய்", deploying:"Deploy செய்து கொண்டிருக்கிறேன்…",
+  deployPinAsk:"Deploy PIN போடுங்கள் (முதல் தடவை மட்டும் கேட்பேன்)",
+  deployPinLabel:"Deploy PIN", deployPinPh:"உங்கள் deploy PIN",
+  deployHint:"Chat-இல் website உருவாக்கி deploy செய்ய சொன்னால், Quanta site தயார் செய்து Deploy பொத்தானைக் காட்டும். PIN உங்கள் browser-இல் சேமிக்கப்படும்.",
+  deployReady:"Site தயார்! கீழே உள்ள Deploy பொத்தானை அழுத்துங்கள், live link தருகிறேன். 🚀",
+  deployDone:function(u,r){ return "Deploy ஆயிடுச்சு! 🎉\n\n🌐 Live link: " + u + "\n📦 GitHub repo: " + r + "\n\nLink திறக்க சில வினாடிகள் ஆகலாம்."; },
+  deployNotConfigured:"Deploy setup இன்னும் முடியவில்லை — backend-இல் GitHub/Vercel tokens + PIN set செய்தால்தான் நான் நேரடியாக deploy செய்ய முடியும். Setup முடிந்ததும் இந்தப் பொத்தான் வேலை செய்யும்.",
+  deployWrongPin:"PIN சரியில்லை. Settings-இல் சரியான deploy PIN போட்டு மீண்டும் முயற்சி செய்யுங்கள்.",
+  deployFailed:function(m){ return "Deploy செய்ய முடியவில்லை: " + m + "\nமீண்டும் முயற்சி செய்யுங்கள்."; },
   sessionNote:"அரட்டைகள், இலக்குகள், யோசனைகள், குறிப்புகள், நினைவு, மொழி எல்லாம் இந்த browser-இல் சேமிக்கப்படும் (localStorage). Refresh செய்தாலும் இருக்கும். API key மட்டும் சேமிக்கப்படாது.",
   saved:"சேமிக்கப்பட்டது", deleted:"நீக்கப்பட்டது", added:"சேர்க்கப்பட்டது",
   delete:"நீக்கு", save:"சேமி",
@@ -681,7 +712,7 @@ var LANG_KEY = "quanta-language";
 var uid = 1;
 var state = {
   view:"chat",
-  settings:{ assistantName:"Quanta", userName:"Prithosh", language:"tanglish", style:"friendly", theme:"system", apiKey:"", apiModel:"gemini-2.5-flash" },
+  settings:{ assistantName:"Quanta", userName:"Prithosh", language:"tanglish", style:"friendly", theme:"system", apiKey:"", apiModel:"gemini-2.5-flash", deployPin:"" },
   conversations:[{ id:uid++, title:"", messages:[] }],
   activeConvId:1,
   goals:[], ideas:[], library:[], memories:[],
@@ -967,6 +998,69 @@ function getReply(history, userText){
     });
   });
 }
+
+/* ---------------- Deploy-on-request ----------------
+   Chat-la deploy kekka, Quanta complete single-file HTML ready panni
+   Deploy button kaatum. Button click panna backend /api/deploy
+   GitHub repo + Vercel project create panni live link tharum. */
+function extractHtml(text){
+  var m = String(text || "").match(/```(?:html)?\s*([\s\S]*?)```/i);
+  var code = m ? m[1] : String(text || "");
+  var start = code.search(/<!doctype html|<html[\s>]/i);
+  if (start === -1) return "";
+  code = code.slice(start);
+  var end = code.toLowerCase().lastIndexOf("</html>");
+  if (end !== -1) code = code.slice(0, end + 7);
+  return /<html[\s>]/i.test(code) ? code.trim() : "";
+}
+function isDeployIntent(text){
+  var q = " " + String(text || "").toLowerCase() + " ";
+  var deploy = /(deploy|live\s*(link|site|pannu|aaku)|publish\s*pannu|host\s*pannu|வெளியிடு)/.test(q);
+  var create = /(website|site|web\s*app|project|page|app)\b/.test(q) &&
+    /(create|build|make|pannu|panni|ready|seiy|செய்|உருவாக்கு)/.test(q);
+  return deploy || (create && /(deploy|live|link)/.test(q));
+}
+function deployTitleFrom(html, fallback){
+  var m = String(html || "").match(/<title>([^<]+)<\/title>/i);
+  return (m && m[1].trim()) || fallback || "quanta-site";
+}
+function runDeploy(btn, html, title){
+  var st = s();
+  var pin = (state.settings.deployPin || "").trim();
+  if (!pin) {
+    pin = window.prompt(st.deployPinAsk) || "";
+    pin = pin.trim();
+    if (!pin) return;
+    state.settings.deployPin = pin;
+    saveState();
+  }
+  var base = (window.QUANTA_API_BASE || "").replace(/\/+$/, "");
+  var conv = activeConv();
+  btn.disabled = true;
+  btn.textContent = st.deploying;
+  function finish(msg){
+    conv.messages.push({ role:"assistant", text:msg });
+    saveState();
+    if (state.view === "chat") render();
+  }
+  fetch(base + "/api/deploy", {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ title:title, html:html, pin:pin })
+  }).then(function(res){
+    return res.json().catch(function(){ return {}; }).then(function(data){
+      return { status:res.status, data:data };
+    });
+  }).then(function(r){
+    if (r.data && r.data.ok) finish(st.deployDone(r.data.url, r.data.repo));
+    else if (r.data && r.data.error === "deploy_not_configured") finish(st.deployNotConfigured);
+    else if (r.data && r.data.error === "wrong_pin") {
+      state.settings.deployPin = ""; saveState(); finish(st.deployWrongPin);
+    } else finish(st.deployFailed((r.data && r.data.message) || ("HTTP " + r.status)));
+  }).catch(function(){
+    finish(st.deployFailed("backend reach aagala"));
+  });
+}
 /* ---------------- Rendering ---------------- */
 var NAV = [
   { view:"chat", key:"navChat", icon:"chat" },
@@ -1105,12 +1199,14 @@ function chatHTML(){
         return '<button type="button" class="chip" data-suggest="' + esc(x) + '">' + esc(x) + '</button>';
       }).join("") + '</div>';
   } else {
-    msgs = conv.messages.map(function(m){
+    msgs = conv.messages.map(function(m, mi){
       if (m.role === "user") {
         return '<div class="msg user"><div><p class="who">' + esc(st.you) + '</p><div class="bubble">' + esc(m.text) + '</div></div></div>';
       }
+      var deployBtn = extractHtml(m.text)
+        ? '<br><button type="button" class="deploy-btn" data-deploy-msg="' + mi + '">' + esc(st.deployBtn) + '</button>' : '';
       return '<div class="msg"><div class="avatar" aria-hidden="true">' + esc(a.slice(0,1).toUpperCase()) + '</div>' +
-        '<div><p class="who">' + esc(a) + '</p><div class="bubble">' + esc(m.text) + '</div></div></div>';
+        '<div><p class="who">' + esc(a) + '</p><div class="bubble">' + esc(m.text) + deployBtn + '</div></div></div>';
     }).join("");
     if (state.typing) {
       msgs += '<div class="msg"><div class="avatar" aria-hidden="true">' + esc(a.slice(0,1).toUpperCase()) + '</div>' +
@@ -1147,7 +1243,22 @@ function sendMessage(text){
   if (!conv.title) conv.title = text.length > 34 ? text.slice(0,34) + "…" : text;
   state.typing = true;
   render();
-  getReply(history, text).then(function(reply){
+  var promptText = text;
+  if (isDeployIntent(text)) {
+    var prevHtml = "";
+    for (var i = history.length - 1; i >= 0; i--) {
+      if (history[i].role === "assistant" && extractHtml(history[i].text)) { prevHtml = history[i].text; break; }
+    }
+    var wantsNew = /(create|build|make|pudhu|new|website|site|project|page|app)/i.test(text);
+    if (prevHtml && !wantsNew) {
+      conv.messages.push({ role:"assistant", text:s().deployReady });
+      state.typing = false; saveState();
+      if (state.view === "chat") render();
+      return;
+    }
+    promptText = text + "\n\n[System: The user wants this created AND deployed. Reply with a short intro in the user's language, then ONE complete, self-contained single-file HTML page (inline CSS/JS, no external files) inside a ```html code block, then one short line saying to tap the Deploy button below. Make it attractive and fully working.]";
+  }
+  getReply(history, promptText).then(function(reply){
     conv.messages.push({ role:"assistant", text:reply });
     state.typing = false;
     saveState();
@@ -1260,6 +1371,9 @@ function settingsHTML(){
       '<p class="hint" style="margin:0">' + esc(set.apiKey.trim() ? st.modeAI : st.modeBasic) + '</p>' +
     '</div>' +
     '<div class="card"><h3>' + esc(st.deployTitle) + '</h3>' +
+      '<p class="hint">' + esc(st.deployHint) + '</p>' +
+      '<div class="field"><label for="setDeployPin">' + esc(st.deployPinLabel) + '</label>' +
+      '<input id="setDeployPin" type="password" value="' + esc(set.deployPin || "") + '" placeholder="' + esc(st.deployPinPh) + '" autocomplete="off" /></div>' +
       '<ol class="steps">' + st.deploySteps.map(function(x){ return '<li>' + x + '</li>'; }).join("") + '</ol>' +
       '<div style="margin-top:16px"><button type="button" class="primary" id="downloadApp">' + icon("download") + esc(st.downloadApp) + '</button></div>' +
       '<p class="hint" style="margin:14px 0 0">' + esc(st.sessionNote) + '</p>' +
@@ -1386,6 +1500,14 @@ function bindChat(){
   all("[data-suggest]").forEach(function(b){
     b.addEventListener("click", function(){ sendMessage(b.getAttribute("data-suggest")); });
   });
+  all("[data-deploy-msg]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var msg = activeConv().messages[Number(b.getAttribute("data-deploy-msg"))];
+      if (!msg) return;
+      var html = extractHtml(msg.text);
+      if (html) runDeploy(b, html, deployTitleFrom(html, activeConv().title));
+    });
+  });
   var input = document.getElementById("composerInput");
   on(document.getElementById("composer"), "submit", function(e){
     e.preventDefault();
@@ -1500,6 +1622,7 @@ function bindSettings(){
   bindText("setUser", "userName", false);
   bindText("setApiKey", "apiKey", false);
   bindText("setApiModel", "apiModel", false);
+  bindText("setDeployPin", "deployPin", false);
   on(document.getElementById("setLang"), "change", function(e){
     state.settings.language = e.target.value; render();
   });
