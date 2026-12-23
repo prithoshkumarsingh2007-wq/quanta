@@ -574,7 +574,7 @@ tanglish: {
   saved:"Save aayiduchu", deleted:"Delete panniyachu", added:"Add panniyachu",
   delete:"Delete pannu", save:"Save pannu",
   callListening:"Kekuren… pesunga", callThinking:"Yosikiren…", callSpeaking:"Pesuren…",
-  callMuted:"Mic mute-la irukku", callBlocked:"Mic permission illa — keezha type pannunga",
+  callMuted:"Mic mute-la irukku", callTapInterrupt:"Pesuradha nirutha screen-a tap pannunga", callBlocked:"Mic permission illa — keezha type pannunga",
   callUnsupported:"Indha browser-la voice support illa — keezha type pannunga",
   callGreeting:function(a){ return "Vanakkam! Naan " + a + ". Pesunga, kekuren."; },
   endCall:"Call mudichidu", mute:"Mute", unmute:"Unmute", speaker:"Speaker",
@@ -639,7 +639,7 @@ english: {
   saved:"Saved", deleted:"Deleted", added:"Added",
   delete:"Delete", save:"Save",
   callListening:"Listening… go ahead", callThinking:"Thinking…", callSpeaking:"Speaking…",
-  callMuted:"Mic is muted", callBlocked:"No mic permission — type below instead",
+  callMuted:"Mic is muted", callTapInterrupt:"Tap the screen to interrupt", callBlocked:"No mic permission — type below instead",
   callUnsupported:"Voice is not supported in this browser — type below instead",
   callGreeting:function(a){ return "Hello! I'm " + a + ". Go ahead, I'm listening."; },
   endCall:"End call", mute:"Mute", unmute:"Unmute", speaker:"Speaker",
@@ -704,7 +704,7 @@ tamil: {
   saved:"சேமிக்கப்பட்டது", deleted:"நீக்கப்பட்டது", added:"சேர்க்கப்பட்டது",
   delete:"நீக்கு", save:"சேமி",
   callListening:"கேட்கிறேன்… பேசுங்கள்", callThinking:"யோசிக்கிறேன்…", callSpeaking:"பேசுகிறேன்…",
-  callMuted:"மைக் முடக்கத்தில் உள்ளது", callBlocked:"மைக் அனுமதி இல்லை — கீழே தட்டச்சு செய்யுங்கள்",
+  callMuted:"மைக் முடக்கத்தில் உள்ளது", callTapInterrupt:"இடைமறிக்க திரையைத் தட்டுங்கள்", callBlocked:"மைக் அனுமதி இல்லை — கீழே தட்டச்சு செய்யுங்கள்",
   callUnsupported:"இந்த browser-இல் குரல் ஆதரவு இல்லை — கீழே தட்டச்சு செய்யுங்கள்",
   callGreeting:function(a){ return "வணக்கம்! நான் " + a + ". பேசுங்கள், கேட்கிறேன்."; },
   endCall:"அழைப்பை முடி", mute:"முடக்கு", unmute:"இயக்கு", speaker:"ஒலிபெருக்கி",
@@ -1247,15 +1247,16 @@ function aiErrorText(err){
   if(lang==="english") return "⚠️ AI could not connect, so I can't reply properly yet.\nReason: "+reason+tried+disc+"\n"+hint;
   return "⚠️ AI connect aagala, adhaan correct-a reply panna mudiyala.\nReason: "+reason+tried+disc+"\n"+hint;
 }
-function aiReply(history,userText,onToken){
+function aiReply(history,userText,onToken,opts){
   var key=state.settings.apiKey.trim();
   var langName=state.settings.language==="tamil"?"Tamil (Tamil script)":state.settings.language==="english"?"English":"Tanglish (Tamil written in English letters, friendly spoken style)";
   var mem=state.memories.map(function(m){return "- "+m.text;}).join("\n");
   var system="You are "+state.settings.assistantName+", a warm personal assistant"+(state.settings.userName?" for "+state.settings.userName:"")+
     ". Reply in the same language and script the user writes in (Tanglish stays Tanglish, Tamil stays Tamil, English stays English); default to "+langName+" if unclear. Answer the actual question directly. Keep replies helpful and natural"+
     (state.settings.style==="short"?", and short.":state.settings.style==="detailed"?", with useful detail.":".")+
+    ((opts&&opts.voice)?" This is a live voice call: reply conversationally in 1-3 short sentences unless the user asks for detail. No markdown, lists, links or code — only words meant to be spoken aloud.":"")+
     (mem?"\nRemember about the user:\n"+mem:"");
-  var maxTok=isDeployIntent(userText)?8192:
+  var maxTok=(opts&&opts.voice)?256:isDeployIntent(userText)?8192:
     state.settings.style==="short"?512:
     state.settings.style==="detailed"?2048:1024;
   return geminiWithFallback(key,system,geminiContents(history,userText),{maxOutputTokens:maxTok,onToken:onToken});
@@ -1290,10 +1291,10 @@ function backendReply(history, userText){
     return data.reply;
   });
 }
-function getReply(history,userText,onToken){
+function getReply(history,userText,onToken,opts){
   if(state.settings.apiKey.trim()){
     /* Own key set: never mask Gemini errors with unrelated rule replies. */
-    return aiReply(history,userText,onToken).catch(function(err){ return aiErrorText(err); });
+    return aiReply(history,userText,onToken,opts).catch(function(err){ return aiErrorText(err); });
   }
   return backendReply(history,userText).catch(function(){
     return localReply(userText);
@@ -2067,20 +2068,49 @@ function downloadApp(){
 /* ---------------- Voice helpers ---------------- */
 function speechLang(){ return state.settings.language === "tamil" ? "ta-IN" : "en-IN"; }
 function RecognitionCtor(){ return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
+var speakToken=0;
+function stopSpeaking(){
+  speakToken++;
+  if ("speechSynthesis" in window) { try { window.speechSynthesis.cancel(); } catch (err) {} }
+}
+function pickVoice(lang){
+  var voices=(window.speechSynthesis.getVoices&&window.speechSynthesis.getVoices())||[];
+  var want=lang.toLowerCase(), base=want.slice(0,2);
+  return voices.filter(function(v){return v.lang&&v.lang.toLowerCase()===want;})[0] ||
+    voices.filter(function(v){return v.lang&&v.lang.toLowerCase().indexOf(base)===0&&/india|indian/i.test(v.name||"");})[0] ||
+    voices.filter(function(v){return v.lang&&v.lang.toLowerCase().indexOf(base)===0;})[0] || null;
+}
 function speak(text, onDone){
+  var myToken=++speakToken;
   if (!("speechSynthesis" in window)) { if (onDone) onDone(); return; }
   try {
     window.speechSynthesis.cancel();
-    var u = new SpeechSynthesisUtterance(text.replace(/[*_#`>]/g, ""));
-    u.lang = speechLang(); u.rate = 1;
-    var voices = window.speechSynthesis.getVoices() || [];
-    var match = voices.filter(function(v){ return v.lang && v.lang.toLowerCase().indexOf(u.lang.slice(0,2)) === 0; })[0];
-    if (match) u.voice = match;
-    var done = false;
-    function finish(){ if (!done) { done = true; if (onDone) onDone(); } }
-    u.onend = finish; u.onerror = finish;
-    window.speechSynthesis.speak(u);
-    setTimeout(finish, Math.max(4000, text.length * 110));
+    /* Speak only words: strip markdown/code/links/emoji. */
+    var clean=String(text||"").replace(/```[\s\S]*?```/g," ")
+      .replace(/https?:\/\/\S+/g," ").replace(/[*_#`>~|]/g,"")
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu," ")
+      .replace(/\s+/g," ").trim();
+    if(!clean){ if(onDone) onDone(); return; }
+    /* Sentence chunks start faster and end reliably on mobile. */
+    var chunks=clean.match(/[^.!?।]+[.!?।]?/g)||[clean];
+    chunks=chunks.map(function(c){return c.trim();}).filter(Boolean);
+    var lang=speechLang(), voice=pickVoice(lang), idx=0, finished=false;
+    function finish(){ if(!finished&&myToken===speakToken){ finished=true; if(onDone) onDone(); } }
+    function next(){
+      if(myToken!==speakToken) return; /* interrupted / call ended */
+      if(idx>=chunks.length){ finish(); return; }
+      var chunk=chunks[idx++];
+      var u=new SpeechSynthesisUtterance(chunk);
+      u.lang=lang; u.rate=1.02; u.pitch=1;
+      if(voice) u.voice=voice;
+      var advanced=false;
+      function advance(){ if(!advanced){ advanced=true; next(); } }
+      u.onend=advance; u.onerror=advance;
+      window.speechSynthesis.speak(u);
+      /* Watchdog: some mobile browsers never fire onend. */
+      setTimeout(advance, Math.max(3500, chunk.length*130));
+    }
+    next();
   } catch (err) { if (onDone) onDone(); }
 }
 function dictate(input){
@@ -2107,7 +2137,7 @@ var call = null;
 function openCall(){
   if (call) return;
   var st = s(), a = state.settings.assistantName || "Quanta";
-  call = { phase:"listening", muted:false, speaker:true, seconds:0, rec:null, line:"", timer:null, alive:true };
+  call = { phase:"listening", muted:false, speaker:true, seconds:0, rec:null, line:"", timer:null, alive:true, restartTimer:null, errors:0, turn:0 };
   var overlay = document.createElement("div");
   overlay.className = "call-overlay";
   overlay.id = "callOverlay";
@@ -2115,7 +2145,7 @@ function openCall(){
   overlay.setAttribute("aria-label", st.callWith(a));
   overlay.innerHTML =
     '<div class="call-head"><h2>' + esc(a) + '</h2><p class="dur" id="callDur">00:00</p></div>' +
-    '<div class="call-stage">' +
+    '<div class="call-stage" id="callStage" title="' + esc(st.callTapInterrupt) + '">' +
       '<div class="call-avatar-wrap"><span class="ring"></span><span class="ring d2"></span><span class="ring d3"></span>' +
       '<div class="call-avatar" aria-hidden="true">' + esc(a.slice(0,1).toUpperCase()) + '</div></div>' +
       '<div class="wave" id="callWave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
@@ -2147,7 +2177,9 @@ function openCall(){
     this.classList.toggle("off", call.muted);
     this.innerHTML = icon(call.muted ? "micOff" : "mic");
     document.getElementById("callMuteLbl").textContent = call.muted ? s().unmute : s().mute;
-    if (call.muted) stopListening(); else if (call.phase === "listening") startListening();
+    if (call.muted) stopListening();
+    else if (call.phase === "speaking") interruptCall();
+    else if (call.phase === "listening") startListening();
     updateCallUI();
   });
   document.getElementById("callSpeaker").addEventListener("click", function(){
@@ -2155,7 +2187,10 @@ function openCall(){
     call.speaker = !call.speaker;
     this.classList.toggle("off", !call.speaker);
     this.innerHTML = icon(call.speaker ? "volume" : "volumeOff");
-    if (!call.speaker && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    if (!call.speaker) { stopSpeaking(); if (call.phase === "speaking") goListening(150); }
+  });
+  document.getElementById("callStage").addEventListener("click", function(){
+    if (call && call.alive && call.phase === "speaking" && !call.muted) interruptCall();
   });
   document.getElementById("callTypeForm").addEventListener("submit", function(e){
     e.preventDefault();
@@ -2168,12 +2203,8 @@ function openCall(){
   call.line = greeting;
   call.phase = "speaking";
   updateCallUI();
-  speak(greeting, function(){
-    if (!call || !call.alive) return;
-    call.phase = "listening";
-    updateCallUI();
-    startListening();
-  });
+  if (call.speaker) speak(greeting, function(){ goListening(450); });
+  else goListening(300);
 }
 function updateCallUI(){
   if (!call) return;
@@ -2184,7 +2215,7 @@ function updateCallUI(){
   if (!statusEl) return;
   var status =
     call.phase === "thinking" ? st.callThinking :
-    call.phase === "speaking" ? st.callSpeaking :
+    call.phase === "speaking" ? st.callSpeaking + " · " + st.callTapInterrupt :
     call.phase === "blocked" ? st.callBlocked :
     call.phase === "unsupported" ? st.callUnsupported :
     call.muted ? st.callMuted : st.callListening;
@@ -2193,36 +2224,81 @@ function updateCallUI(){
   if (wave) wave.className = "wave" + ((call.phase === "speaking" || (call.phase === "listening" && !call.muted)) ? " on" : "");
 }
 function stopListening(){
-  if (call && call.rec) { try { call.rec.stop(); } catch (err) {} call.rec = null; }
+  if (!call) return;
+  if (call.restartTimer) { clearTimeout(call.restartTimer); call.restartTimer = null; }
+  if (call.rec) { var r = call.rec; call.rec = null; try { r.stop(); } catch (err) {} }
+}
+function goListening(delay){
+  if (!call || !call.alive) return;
+  if (call.muted) { call.phase = "listening"; updateCallUI(); return; }
+  call.phase = "listening";
+  updateCallUI();
+  /* Small delay after TTS so Quanta does not hear its own voice (echo). */
+  if (call.restartTimer) clearTimeout(call.restartTimer);
+  call.restartTimer = setTimeout(function(){
+    if (call) call.restartTimer = null;
+    startListening();
+  }, delay == null ? 450 : delay);
+}
+function interruptCall(){
+  if (!call || !call.alive) return;
+  stopSpeaking();           /* barge-in: cut TTS immediately */
+  call.turn++;              /* ignore any late reply for the old turn */
+  goListening(120);
 }
 function startListening(){
-  if (!call || !call.alive || call.muted || call.phase !== "listening") return;
+  if (!call || !call.alive || call.muted || call.phase !== "listening" || call.rec) return;
   var Ctor = RecognitionCtor();
   if (!Ctor) { call.phase = "unsupported"; updateCallUI(); return; }
-  stopListening();
   var rec = new Ctor();
   call.rec = rec;
-  rec.lang = speechLang(); rec.interimResults = false; rec.continuous = false;
+  rec.lang = speechLang();
+  rec.interimResults = true;   /* live transcript while he speaks */
+  rec.continuous = false;      /* one turn, then we restart cleanly */
+  try { rec.maxAlternatives = 1; } catch (err) {}
   rec.onresult = function(e){
-    var text = e.results[0][0].transcript;
-    if (text && text.trim()) handleCallSpeech(text.trim());
+    if (!call || !call.alive || call.rec !== rec) return;
+    var interim = "", finalText = "";
+    for (var i = e.resultIndex || 0; i < e.results.length; i++) {
+      var txt = e.results[i][0].transcript || "";
+      if (e.results[i].isFinal) finalText += txt; else interim += txt;
+    }
+    if (interim.trim()) { call.line = "“" + interim.trim() + "…”"; updateCallUI(); }
+    if (finalText.trim()) { call.errors = 0; handleCallSpeech(finalText.trim()); }
   };
   rec.onerror = function(e){
-    if (!call || !call.alive) return;
+    if (!call || !call.alive || call.rec !== rec) return;
     if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-      call.phase = "blocked"; updateCallUI();
+      call.rec = null; call.phase = "blocked"; updateCallUI();
     }
+    /* no-speech / aborted / network: onend restarts with backoff. */
   };
   rec.onend = function(){
-    if (call && call.alive && call.phase === "listening" && !call.muted) {
-      setTimeout(startListening, 350);
+    if (!call || call.rec !== rec) return;  /* stale recogniser */
+    call.rec = null;
+    if (call.alive && call.phase === "listening" && !call.muted) {
+      call.errors = Math.min(call.errors + 1, 6);
+      var wait = Math.min(250 * call.errors, 1500);
+      if (call.restartTimer) clearTimeout(call.restartTimer);
+      call.restartTimer = setTimeout(function(){
+        if (call) call.restartTimer = null;
+        startListening();
+      }, wait);
     }
   };
-  try { rec.start(); } catch (err) {}
+  try { rec.start(); }
+  catch (err) {
+    if (call.rec === rec) call.rec = null;
+    if (call.alive && call.phase === "listening" && !call.muted) {
+      call.restartTimer = setTimeout(startListening, 600);
+    }
+  }
 }
 function handleCallSpeech(text){
   if (!call || !call.alive) return;
+  if (call.phase === "speaking") stopSpeaking();  /* typed barge-in */
   stopListening();
+  var myTurn = ++call.turn;
   call.phase = "thinking";
   call.line = "“" + text + "”";
   updateCallUI();
@@ -2231,32 +2307,27 @@ function handleCallSpeech(text){
   conv.messages.push({ role:"user", text:text });
   if (!conv.title) conv.title = text.length > 34 ? text.slice(0,34) + "…" : text;
   saveState();
-  getReply(history, text).then(function(reply){
+  getReply(history, text, null, { voice:true }).then(function(reply){
     conv.messages.push({ role:"assistant", text:reply });
     saveState();
-    if (!call || !call.alive) return;
+    if (!call || !call.alive || myTurn !== call.turn) return;
     call.phase = "speaking";
     call.line = reply;
     updateCallUI();
-    if (call.speaker) {
-      speak(reply, function(){
-        if (!call || !call.alive) return;
-        call.phase = "listening"; updateCallUI(); startListening();
-      });
-    } else {
-      setTimeout(function(){
-        if (!call || !call.alive) return;
-        call.phase = "listening"; updateCallUI(); startListening();
-      }, 600);
-    }
+    if (call.speaker) speak(reply, function(){ goListening(450); });
+    else goListening(400);
+  }).catch(function(){
+    if (!call || !call.alive || myTurn !== call.turn) return;
+    goListening(300);
   });
 }
 function closeCall(){
   if (!call) return;
   call.alive = false;
+  call.turn++;
   clearInterval(call.timer);
   stopListening();
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  stopSpeaking();
   var overlay = document.getElementById("callOverlay");
   if (overlay) overlay.remove();
   call = null;
