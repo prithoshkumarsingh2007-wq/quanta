@@ -144,11 +144,12 @@
   .newchat svg{ width:16px; height:16px; }
   .chat-col{ display:flex; flex-direction:column; min-width:0; min-height:0; height:100%; }
   .messages{ flex:1; overflow-y:auto; padding:2px 2px 22px; scroll-padding-bottom:22px; min-height:0; display:flex; flex-direction:column; gap:14px; }
+  .messages.messages-empty{ justify-content:center; }
   .messages > *{ flex:none; }
   .hero{
     border-radius:24px; padding:30px 28px; color:#fff; position:relative; overflow:hidden;
     background:linear-gradient(130deg,#2e1065 0%,#5b3df0 45%,#9333c4 78%,#c026d3 100%);
-    box-shadow:var(--shadow);
+    box-shadow:var(--shadow); text-align:center;
   }
   .hero::after{
     content:""; position:absolute; right:-70px; top:-70px; width:230px; height:230px;
@@ -160,8 +161,9 @@
     font-size:27px; font-weight:800; margin-bottom:16px; position:relative; z-index:1;
   }
   .hero h3{ margin:0 0 8px; font-size:clamp(24px,4vw,32px); letter-spacing:-.02em; position:relative; z-index:1; }
-  .hero p{ margin:0 0 20px; color:#e9d5ff; line-height:1.6; max-width:560px; position:relative; z-index:1; }
-  .hero-actions{ display:flex; flex-wrap:wrap; gap:10px; position:relative; z-index:1; }
+  .hero p{ margin:0 auto 20px; color:#e9d5ff; line-height:1.6; max-width:560px; position:relative; z-index:1; }
+  .hero-actions{ display:flex; flex-wrap:wrap; gap:10px; justify-content:center; position:relative; z-index:1; }
+  .suggest{ justify-content:center; }
   .hero-call{
     border:0; background:#fff; color:#6d28d9; font-weight:800; border-radius:999px;
     padding:12px 20px; display:inline-flex; gap:9px; align-items:center; font-size:15px;
@@ -225,9 +227,25 @@
   .qbuddy{ display:inline-grid; place-items:center; flex:none; line-height:0; }
   .qbuddy svg{ width:100%; height:auto; overflow:visible; animation:qbBob 3.4s ease-in-out infinite; }
   .qbuddy-top{ width:60px; margin:-8px -4px -8px 0; }
-  .hero-buddy{ position:relative; z-index:1; margin:0 0 6px; }
-  .qbuddy-hero{ width:138px; filter:drop-shadow(0 14px 22px rgb(0 0 0 / .28)); }
+  .hero-buddy{ position:relative; z-index:1; margin:0 0 6px; display:flex; justify-content:center; }
+  .qbuddy-hero{ width:184px; filter:drop-shadow(0 16px 26px rgb(0 0 0 / .30)); }
   .qbuddy-call{ width:164px; filter:drop-shadow(0 18px 28px rgb(0 0 0 / .35)); }
+  /* Center stage: buddy sits in the middle of the chat screen.
+     Big while generating/streaming; compact centered strip above
+     the composer once messages exist, so nothing is obstructed. */
+  .mascot-stage{
+    flex:none; display:flex; justify-content:center; align-items:center;
+    pointer-events:none; overflow:hidden;
+    transition:height .45s ease, opacity .3s ease;
+  }
+  .mascot-stage.is-big{ height:172px; }
+  .mascot-stage.is-compact{ height:60px; }
+  .qbuddy-stage{ width:156px; transition:width .45s ease;
+    filter:drop-shadow(0 14px 22px rgb(109 40 217 / .35));
+    animation:qbStageIn .45s ease both; }
+  .mascot-stage.is-compact .qbuddy-stage{ width:68px; }
+  @keyframes qbStageIn{ from{ transform:translateY(14px) scale(.82); opacity:.4; }
+    to{ transform:translateY(0) scale(1); opacity:1; } }
   .qb-body{ fill:#7c3aed; } .qb-ear{ fill:#6d28d9; } .qb-ear-in{ fill:#f9a8d4; }
   .qb-face{ fill:#f5f0ff; } .qb-eye{ fill:#241243; } .qb-shine{ fill:#fff; }
   .qb-blush{ fill:#f472b6; opacity:.55; } .qb-star{ fill:#fbbf24; }
@@ -303,11 +321,16 @@
   .qbuddy[data-state="error"] .qb-screen{ fill:#f87171; opacity:.8; }
   @media (max-width:860px){
     .qbuddy-top{ width:46px; margin:-6px -2px -6px 0; }
-    .qbuddy-hero{ width:104px; }
+    .qbuddy-hero{ width:144px; }
     .qbuddy-call{ width:138px; }
+    .mascot-stage.is-big{ height:140px; }
+    .mascot-stage.is-compact{ height:54px; }
+    .qbuddy-stage{ width:128px; }
+    .mascot-stage.is-compact .qbuddy-stage{ width:62px; }
   }
   @media (prefers-reduced-motion:reduce){
     .qbuddy svg,.qbuddy *{ animation:none !important; transition:none !important; }
+    .mascot-stage,.qbuddy-stage{ animation:none !important; transition:none !important; }
   }
 
   /* ---------- Cards & forms ---------- */
@@ -1670,7 +1693,7 @@ function render(noSave){
         '<div><h1>' + esc(a) + '</h1><p>' + esc(st.yourAssistant) + '</p></div><div class="spacer"></div>' +
         '<button type="button" class="callbtn" data-call aria-label="' + esc(st.voiceCallBtn) + '">' + icon("phone") + '<span class="lbl">' + esc(st.call) + '</span></button>' +
       '</div>' +
-      '<header class="topbar">' + hamburgerHTML() + mascotHTML("qbuddy-top") + '<div><h2>' + esc(viewTitle()) + '</h2><p class="sub">' + esc(viewSub()) + '</p></div>' +
+      '<header class="topbar">' + hamburgerHTML() + (state.view === "chat" ? '' : mascotHTML("qbuddy-top")) + '<div><h2>' + esc(viewTitle()) + '</h2><p class="sub">' + esc(viewSub()) + '</p></div>' +
         '<div class="spacer"></div>' + langSegHTML() +
         '<button type="button" class="callbtn" data-call>' + icon("phone") + '<span class="lbl">' + esc(st.call) + '</span></button>' +
       '</header>' +
@@ -1769,6 +1792,15 @@ function chatHTML(){
         '<div><p class="who">' + esc(a) + (state.streamText ? '' : ' · ' + esc(st.thinking)) + '</p><div class="bubble" id="streamBubble">' + streamInner + '</div></div></div>';
     }
   }
+  /* Mascot center stage: big in the middle while generating/streaming,
+     compact centered above the composer when messages exist. On a new/
+     empty chat the big buddy is centered inside the hero instead. */
+  var generating = state.typing && state.streamConvId === conv.id;
+  var stage = generating
+    ? '<div class="mascot-stage is-big" aria-hidden="true">' + mascotHTML("qbuddy-stage") + '</div>'
+    : (conv.messages.length
+      ? '<div class="mascot-stage is-compact" aria-hidden="true">' + mascotHTML("qbuddy-stage") + '</div>'
+      : '');
   return '<div class="chat-layout">' +
     '<aside class="chat-list"><h3>' + esc(st.chats) + '</h3>' +
       '<div class="chat-search">' + icon("search") +
@@ -1777,7 +1809,8 @@ function chatHTML(){
       '<div class="conv-list">' + (list || '<p class="no-chats">' + esc(st.noChatResults) + '</p>') + '</div>' +
     '</aside>' +
     '<section class="chat-col">' + aiSetupCardHTML() +
-      '<div class="messages" id="messages">' + msgs + '</div>' +
+      '<div class="messages' + (!conv.messages.length && !state.typing ? ' messages-empty' : '') + '" id="messages">' + msgs + '</div>' +
+      stage +
       '<form class="composer" id="composer">' +
         '<button type="button" class="iconbtn' + (state.dictating ? ' listening' : '') + '" id="dictate" aria-label="' + esc(st.dictate) + '">' + icon(state.dictating ? "micOff" : "mic") + '</button>' +
         '<textarea id="composerInput" rows="1" placeholder="' + esc(st.placeholder(a)) + '" aria-label="' + esc(st.placeholder(a)) + '"></textarea>' +
