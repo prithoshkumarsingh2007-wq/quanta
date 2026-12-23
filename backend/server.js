@@ -131,6 +131,107 @@ function reply(text, language) {
   });
 }
 
+/* ---------------- Real AI via Google Gemini (optional) ----------------
+   Set GEMINI_API_KEY in the Render environment to enable. Without it (or if
+   the Gemini call fails/times out) /api/chat falls back to the rule-based
+   replies above, so the app never breaks. The key is only sent in the
+   x-goog-api-key header — never logged, never returned to the client. */
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+const GEMINI_TIMEOUT_MS = 30000;
+const MAX_HISTORY = 10;
+const MAX_MESSAGE_CHARS = 4000;
+
+function cleanText(value) {
+  return String(value == null ? "" : value).trim().slice(0, MAX_MESSAGE_CHARS);
+}
+
+/* Normalise a client-supplied history/messages array into Gemini contents:
+   [{ role: "user" | "model", parts: [{ text }] }]. Accepts items shaped
+   { role, text } or { role, content } ("assistant" counts as "model").
+   Keeps the last MAX_HISTORY turns, merges consecutive same-role turns,
+   drops a leading model turn, and appends the current message unless the
+   history already ends with it. */
+function buildContents(message, history) {
+  const turns = [];
+  if (Array.isArray(history)) {
+    for (const item of history) {
+      if (!item || typeof item !== "object") continue;
+      const text = cleanText(item.text != null ? item.text : item.content);
+      if (!text) continue;
+      const role = item.role === "user" ? "user" : "model";
+      const last = turns[turns.length - 1];
+      if (last && last.role === role) last.parts[0].text += "\n" + text;
+      else turns.push({ role, parts: [{ text }] });
+    }
+  }
+  while (turns.length && turns[0].role !== "user") turns.shift();
+  const current = cleanText(message);
+  const last = turns[turns.length - 1];
+  if (current && !(last && last.role === "user" && last.parts[0].text === current)) {
+    if (last && last.role === "user") last.parts[0].text += "\n" + current;
+    else turns.push({ role: "user", parts: [{ text: current }] });
+  }
+  return turns.slice(-MAX_HISTORY);
+}
+
+function systemInstruction(language) {
+  const today = new Date().toLocaleDateString("en-IN", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata"
+  });
+  const hint = language === "tamil" ? "The app language is set to Tamil."
+    : language === "english" ? "The app language is set to English."
+    : "The app language is set to Tanglish.";
+  return [
+    "You are Quanta, a friendly personal AI assistant for Prithosh.",
+    "Always reply in the same language and script the user writes in: Tanglish (Tamil written in English letters) stays Tanglish, Tamil script stays Tamil, English stays English. If the user mixes languages, mirror their mix. " + hint,
+    "Answer the actual question the user asked, directly and in detail. Never give a generic or unrelated reply. If something is unclear, ask one short clarifying question instead of guessing.",
+    "Use the conversation history for context: remember what was said earlier in this chat and refer to it naturally.",
+    "Be warm and helpful, like a good friend who knows a lot. Use short paragraphs or bullet points when they make the answer clearer. Don't be overly long for simple questions.",
+    "Today is " + today + " (India). You don't have live internet access, so for very recent news, prices or scores, say you can't check live data instead of inventing facts."
+  ].join("\n");
+}
+
+function buildGeminiRequest(message, history, language) {
+  return {
+    systemInstruction: { parts: [{ text: systemInstruction(language) }] },
+    contents: buildContents(message, history),
+    generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
+  };
+}
+
+function parseGeminiResponse(data) {
+  const parts = data && data.candidates && data.candidates[0] &&
+    data.candidates[0].content && data.candidates[0].content.parts;
+  if (!Array.isArray(parts)) return "";
+  return parts.map((p) => (p && p.text) || "").join("").trim();
+}
+
+async function geminiReply(message, history, language) {
+  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
+  if (!apiKey) return null;
+  if (typeof fetch !== "function") return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), GEMINI_TIMEOUT_MS);
+  try {
+    const res = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/" +
+        encodeURIComponent(GEMINI_MODEL) + ":generateContent",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify(buildGeminiRequest(message, history, language)),
+        signal: ctrl.signal
+      }
+    );
+    if (!res.ok) throw new Error("gemini http " + res.status);
+    const text = parseGeminiResponse(await res.json());
+    if (!text) throw new Error("gemini empty reply");
+    return text;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function send(res, status, body) {
   const data = JSON.stringify(body);
   res.writeHead(status, {
@@ -145,22 +246,45 @@ function send(res, status, body) {
 const server = http.createServer((req, res) => {
   if (req.method === "OPTIONS") return send(res, 204, {});
   if (req.method === "GET" && (req.url === "/health" || req.url === "/"))
-    return send(res, 200, { ok: true, service: "quanta-api" });
+    return send(res, 200, {
+      ok: true,
+      service: "quanta-api",
+      ai: Boolean((process.env.GEMINI_API_KEY || "").trim())
+    });
 
   if (req.method === "POST" && req.url === "/api/chat") {
     let raw = "";
-    req.on("data", (chunk) => { raw += chunk; if (raw.length > 100000) req.destroy(); });
-    req.on("end", () => {
+    req.on("data", (chunk) => { raw += chunk; if (raw.length > 262144) req.destroy(); });
+    req.on("end", async () => {
       let body = {};
       try { body = JSON.parse(raw || "{}"); } catch (e) { /* fall through */ }
-      const message = body.message || body.text || "";
+      const history = Array.isArray(body.history) ? body.history
+        : Array.isArray(body.messages) ? body.messages : [];
+      let message = body.message || body.text || "";
+      if (!String(message).trim() && history.length) {
+        const lastUser = [...history].reverse()
+          .find((m) => m && m.role === "user" && String(m.text || m.content || "").trim());
+        if (lastUser) message = lastUser.text || lastUser.content;
+      }
       if (!String(message).trim())
         return send(res, 400, { error: "message is required" });
-      return send(res, 200, { reply: reply(message, body.language) });
+      try {
+        const aiText = await geminiReply(message, history, body.language);
+        if (aiText) return send(res, 200, { reply: aiText, source: "gemini" });
+      } catch (err) {
+        // Never log the key or request body — status/message only, then fall back.
+        console.error("Gemini call failed, using rule-based reply:", err && err.message);
+      }
+      return send(res, 200, { reply: reply(message, body.language), source: "rules" });
     });
     return;
   }
   return send(res, 404, { error: "not found" });
 });
 
-server.listen(PORT, () => console.log("Quanta API listening on port " + PORT));
+if (require.main === module) {
+  server.listen(PORT, () => console.log("Quanta API listening on port " + PORT));
+}
+
+/* Exported for local unit checks; unused when deployed. */
+module.exports = { reply, buildContents, buildGeminiRequest, parseGeminiResponse, geminiReply, server };
