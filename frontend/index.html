@@ -211,6 +211,14 @@
   .iconbtn.send{ background:var(--grad); color:#fff; }
   .iconbtn.listening{ background:var(--danger); color:#fff; animation:pulse 1.2s infinite; }
   @keyframes pulse{ 0%,100%{ transform:scale(1);} 50%{ transform:scale(1.08);} }
+  .ai-setup{ flex:none; position:relative; background:var(--surface); border:1.5px solid var(--accent); border-radius:18px; padding:16px 18px; margin-bottom:12px; box-shadow:var(--shadow); max-height:46vh; overflow-y:auto; }
+  .ai-setup h3{ margin:0 34px 8px 0; font-size:16px; line-height:1.45; }
+  .ai-setup ol{ margin:0 0 12px; padding-left:22px; color:var(--dim); font-size:14px; line-height:1.65; }
+  .ai-setup a{ color:var(--accent); font-weight:800; word-break:break-all; }
+  .ai-setup-row{ display:flex; gap:9px; flex-wrap:wrap; }
+  .ai-setup-row input{ flex:1 1 220px; min-width:0; border:1px solid var(--border); background:var(--bg); border-radius:12px; padding:11px 13px; font-size:15px; }
+  .ai-setup-close{ position:absolute; top:10px; right:10px; width:34px; height:34px; border:0; border-radius:10px; background:var(--surface2); color:var(--dim); display:grid; place-items:center; }
+  .ai-setup-close svg{ width:16px; height:16px; }
   .mode-note{ flex:none; text-align:center; font-size:11.5px; color:var(--dim); margin:7px 0 0; line-height:1.4; }
 
   /* ---------- Cards & forms ---------- */
@@ -545,8 +553,11 @@ tanglish: {
   language:"Mozhi", languageHint:"Select panra mozhi full app-layum, assistant reply-layum varum.",
   style:"Reply style", styleFriendly:"Friendly", styleShort:"Short & sweet", styleDetailed:"Detailed",
   theme:"Appearance", themeSystem:"Phone setting", themeLight:"Light", themeDark:"Dark",
-  apiTitle:"Full AI (optional)", apiHint:"Gemini API key add panna, Quanta real AI maari ella kelvikum badhil sollum. Key indha session-la mattum irukum, engayum save aagadhu. Key illama basic replies varum.",
+  apiTitle:"Full AI (optional)", apiHint:"Gemini API key add panna, Quanta real AI maari ella kelvikum badhil sollum. Key indha phone/browser-la mattum save aagum, Google Gemini-ku mattum dhaan pogum. Key illama basic replies varum.",
   apiKeyPh:"Gemini API key inga paste pannunga", apiModel:"Model",
+  setupTitle:"Real AI replies venum-na free Gemini key set pannunga ✨",
+  setupStep1:"Indha link open pannunga (pudhu tab-la open aagum):", setupStep2:"Anga unga free key-a copy pannunga.", setupStep3:"Inga keezha paste panni Save pannunga. Avlodhaan!",
+  setupSave:"Save pannu", setupDismiss:"Ippo vendam", setupDone:"Super Prithosh! 🎉 Gemini key save aayiduchu, ippo naan real AI maari neenga pesuradhukku correct-a reply pannuven. Edhavadhu kelunga!", setupEmpty:"Key paste pannunga Prithosh, apram Save pannunga.",
   deployTitle:"Google free domain-la deploy pannunga",
   deploySteps:["Firebase Console-la unga Google account-la sign-in pannunga.","Pudhu project create panni, Hosting enable pannunga.","Indha page-a <code>index.html</code> file-a download pannunga (keezha button).","Hosting-la andha file-a upload/deploy pannunga.","Unga link <code>unga-peru.web.app</code> maari free-a kidaikum — Google-la direct-a open aagum."],
   downloadApp:"index.html download pannu",
@@ -559,7 +570,7 @@ tanglish: {
   deployNotConfigured:"Deploy setup innum mudiyala Prithosh — backend-la tokens (GitHub, Vercel) + PIN set panna dhaan naan direct-a deploy panna mudiyum. Setup mudinja udane indha button work aagum.",
   deployWrongPin:"PIN sari illa. Settings-la correct deploy PIN podunga, marupadiyum try pannunga.",
   deployFailed:function(m){ return "Deploy panna mudiyala: " + m + "\nMarupadiyum try pannunga."; },
-  sessionNote:"Chats, ilakkugal, yosanaigal, notes, nyabagam, mozhi ellame indha browser-la save aagum (localStorage). Refresh pannalum, marupadiyum open pannalum irukum. API key mattum save aagadhu.",
+  sessionNote:"Chats, ilakkugal, yosanaigal, notes, nyabagam, mozhi ellame indha browser-la save aagum (localStorage). Refresh pannalum, marupadiyum open pannalum irukum. Gemini key-um indha browser-laye save aagum.",
   saved:"Save aayiduchu", deleted:"Delete panniyachu", added:"Add panniyachu",
   delete:"Delete pannu", save:"Save pannu",
   callListening:"Kekuren… pesunga", callThinking:"Yosikiren…", callSpeaking:"Pesuren…",
@@ -607,8 +618,11 @@ english: {
   language:"Language", languageHint:"The language you pick is used across the whole app and in the assistant's replies.",
   style:"Reply style", styleFriendly:"Friendly", styleShort:"Short & sweet", styleDetailed:"Detailed",
   theme:"Appearance", themeSystem:"Match device", themeLight:"Light", themeDark:"Dark",
-  apiTitle:"Full AI (optional)", apiHint:"Add a Gemini API key and Quanta answers like a real AI. The key stays in this session only and is never saved anywhere. Without a key you get basic replies.",
+  apiTitle:"Full AI (optional)", apiHint:"Add a Gemini API key and Quanta answers like a real AI. The key is saved only in this browser and is sent only to Google Gemini. Without a key you get basic replies.",
   apiKeyPh:"Paste your Gemini API key here", apiModel:"Model",
+  setupTitle:"For real AI replies, set up a free Gemini key ✨",
+  setupStep1:"Open this link (opens in a new tab):", setupStep2:"Copy your free key there.", setupStep3:"Paste it below and tap Save. That's it!",
+  setupSave:"Save", setupDismiss:"Not now", setupDone:"Great, Prithosh! 🎉 Your Gemini key is saved — now I'll reply like a real AI to whatever you say. Ask me anything!", setupEmpty:"Paste your key first, then tap Save.",
   deployTitle:"Deploy on a free Google domain",
   deploySteps:["Sign in to the Firebase Console with your Google account.","Create a new project and enable Hosting.","Download this page as an <code>index.html</code> file (button below).","Upload / deploy that file in Hosting.","You get a free link like <code>your-name.web.app</code> that opens directly in Google."],
   downloadApp:"Download index.html",
@@ -621,7 +635,7 @@ english: {
   deployNotConfigured:"Deploy setup isn't finished yet — the backend needs its GitHub/Vercel tokens and PIN set before I can deploy directly. This button will work once that's done.",
   deployWrongPin:"That PIN isn't right. Put the correct deploy PIN in Settings and try again.",
   deployFailed:function(m){ return "Couldn't deploy: " + m + "\nPlease try again."; },
-  sessionNote:"Chats, goals, ideas, notes, memory and your language are saved in this browser (localStorage), so they are still here after a refresh. Only the API key is never saved.",
+  sessionNote:"Chats, goals, ideas, notes, memory and your language are saved in this browser (localStorage), so they are still here after a refresh. Your Gemini key is saved in this browser too.",
   saved:"Saved", deleted:"Deleted", added:"Added",
   delete:"Delete", save:"Save",
   callListening:"Listening… go ahead", callThinking:"Thinking…", callSpeaking:"Speaking…",
@@ -669,8 +683,11 @@ tamil: {
   language:"மொழி", languageHint:"தேர்ந்தெடுக்கும் மொழி முழு செயலியிலும், உதவியாளரின் பதில்களிலும் வரும்.",
   style:"பதில் பாணி", styleFriendly:"நட்பாக", styleShort:"சுருக்கமாக", styleDetailed:"விரிவாக",
   theme:"தோற்றம்", themeSystem:"சாதன அமைப்பு", themeLight:"வெளிச்சம்", themeDark:"இருட்டு",
-  apiTitle:"முழு AI (விருப்பம்)", apiHint:"Gemini API key சேர்த்தால் Quanta உண்மையான AI போல எல்லா கேள்விக்கும் பதில் சொல்லும். Key இந்த அமர்வில் மட்டும் இருக்கும், எங்கும் சேமிக்கப்படாது. Key இல்லாமல் அடிப்படை பதில்கள் வரும்.",
+  apiTitle:"முழு AI (விருப்பம்)", apiHint:"Gemini API key சேர்த்தால் Quanta உண்மையான AI போல எல்லா கேள்விக்கும் பதில் சொல்லும். Key இந்த browser-இல் மட்டும் சேமிக்கப்படும், Google Gemini-க்கு மட்டுமே அனுப்பப்படும். Key இல்லாமல் அடிப்படை பதில்கள் வரும்.",
   apiKeyPh:"Gemini API key-ஐ இங்கே ஒட்டுங்கள்", apiModel:"மாடல்",
+  setupTitle:"உண்மையான AI பதில்களுக்கு இலவச Gemini key set செய்யுங்கள் ✨",
+  setupStep1:"இந்த link-ஐ திறங்கள் (புதிய tab-இல் திறக்கும்):", setupStep2:"அங்கே உங்கள் இலவச key-ஐ copy செய்யுங்கள்.", setupStep3:"கீழே paste செய்து Save அழுத்துங்கள். அவ்வளவுதான்!",
+  setupSave:"Save செய்", setupDismiss:"இப்போது வேண்டாம்", setupDone:"சூப்பர் Prithosh! 🎉 Gemini key save ஆயிடுச்சு — இனி நீங்கள் பேசுவதற்கு உண்மையான AI போல சரியாக பதில் சொல்வேன். எதுவும் கேளுங்கள்!", setupEmpty:"முதலில் key-ஐ paste செய்து, பிறகு Save அழுத்துங்கள்.",
   deployTitle:"Google இலவச domain-இல் deploy செய்யுங்கள்",
   deploySteps:["Firebase Console-இல் உங்கள் Google கணக்கில் உள்நுழையுங்கள்.","புதிய project உருவாக்கி, Hosting-ஐ இயக்குங்கள்.","இந்தப் பக்கத்தை <code>index.html</code> கோப்பாக download செய்யுங்கள் (கீழே உள்ள பொத்தான்).","Hosting-இல் அந்தக் கோப்பை upload/deploy செய்யுங்கள்.","<code>unga-peru.web.app</code> போன்ற இலவச link கிடைக்கும் — Google-இல் நேரடியாகத் திறக்கும்."],
   downloadApp:"index.html download செய்",
@@ -683,7 +700,7 @@ tamil: {
   deployNotConfigured:"Deploy setup இன்னும் முடியவில்லை — backend-இல் GitHub/Vercel tokens + PIN set செய்தால்தான் நான் நேரடியாக deploy செய்ய முடியும். Setup முடிந்ததும் இந்தப் பொத்தான் வேலை செய்யும்.",
   deployWrongPin:"PIN சரியில்லை. Settings-இல் சரியான deploy PIN போட்டு மீண்டும் முயற்சி செய்யுங்கள்.",
   deployFailed:function(m){ return "Deploy செய்ய முடியவில்லை: " + m + "\nமீண்டும் முயற்சி செய்யுங்கள்."; },
-  sessionNote:"அரட்டைகள், இலக்குகள், யோசனைகள், குறிப்புகள், நினைவு, மொழி எல்லாம் இந்த browser-இல் சேமிக்கப்படும் (localStorage). Refresh செய்தாலும் இருக்கும். API key மட்டும் சேமிக்கப்படாது.",
+  sessionNote:"அரட்டைகள், இலக்குகள், யோசனைகள், குறிப்புகள், நினைவு, மொழி எல்லாம் இந்த browser-இல் சேமிக்கப்படும் (localStorage). Refresh செய்தாலும் இருக்கும். Gemini key-உம் இந்த browser-இலேயே சேமிக்கப்படும்.",
   saved:"சேமிக்கப்பட்டது", deleted:"நீக்கப்பட்டது", added:"சேர்க்கப்பட்டது",
   delete:"நீக்கு", save:"சேமி",
   callListening:"கேட்கிறேன்… பேசுங்கள்", callThinking:"யோசிக்கிறேன்…", callSpeaking:"பேசுகிறேன்…",
@@ -706,7 +723,8 @@ var LANGS = [
 /* ---------------- State (saved in localStorage) ----------------
    Chat history, goals, ideas, library notes, memory, settings and
    the language choice persist in this browser across refreshes.
-   The API key is deliberately never saved. */
+   The Gemini key is saved only in this browser (localStorage)
+   and sent only to Google Gemini API. */
 var STORAGE_KEY = "quanta-state-v1";
 var LANG_KEY = "quanta-language";
 var uid = 1;
@@ -716,13 +734,14 @@ var state = {
   conversations:[{ id:uid++, title:"", messages:[] }],
   activeConvId:1,
   goals:[], ideas:[], library:[], memories:[],
-  libQuery:"", chatQuery:"", drawerQuery:"", drawerOpen:false, typing:false, dictating:false
+  libQuery:"", chatQuery:"", drawerQuery:"", drawerOpen:false, typing:false, dictating:false,
+  backendAi:null, aiSetupShow:false, aiSetupDismissed:false
 };
 state.activeConvId = state.conversations[0].id;
 function saveState(){
   try {
     var set = {};
-    for (var k in state.settings) if (k !== "apiKey") set[k] = state.settings[k];
+    for (var k in state.settings) set[k] = state.settings[k];
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       settings:set,
       conversations:state.conversations,
@@ -741,7 +760,7 @@ function loadState(){
       if (data && typeof data === "object") {
         if (data.settings && typeof data.settings === "object") {
           for (var k in data.settings) {
-            if (k !== "apiKey" && k in state.settings) state.settings[k] = data.settings[k];
+            if (k in state.settings) state.settings[k] = data.settings[k];
           }
         }
         if (Array.isArray(data.conversations) && data.conversations.length) {
@@ -1173,6 +1192,40 @@ function viewHTML(){
   return settingsHTML();
 }
 
+/* ----- Real-AI setup card (phone-friendly) -----
+   Backend-la AI illana (health ai:false) and own key-um illana,
+   chat mela oru easy setup card kaatum. Key indha browser-la
+   save aagum, Google Gemini-ku mattum dhaan pogum. */
+function aiSetupCardHTML(){
+  var st = s();
+  if (!state.aiSetupShow || state.aiSetupDismissed || state.settings.apiKey.trim()) return "";
+  return '<div class="ai-setup" id="aiSetupCard">' +
+    '<button type="button" class="ai-setup-close" id="aiSetupDismiss" aria-label="' + esc(st.setupDismiss) + '">' + icon("close") + '</button>' +
+    '<h3>' + esc(st.setupTitle) + '</h3>' +
+    '<ol><li>' + esc(st.setupStep1) + ' <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a></li>' +
+    '<li>' + esc(st.setupStep2) + '</li><li>' + esc(st.setupStep3) + '</li></ol>' +
+    '<form class="ai-setup-row" id="aiSetupForm">' +
+      '<input id="aiSetupKey" type="password" placeholder="' + esc(st.apiKeyPh) + '" aria-label="' + esc(st.apiKeyPh) + '" autocomplete="off" />' +
+      '<button type="submit" class="primary">' + icon("check") + esc(st.setupSave) + '</button>' +
+    '</form></div>';
+}
+function checkBackendAi(){
+  if (state.settings.apiKey.trim()) return;
+  var base = (window.QUANTA_API_BASE || "").replace(/\/+$/, "");
+  if (!base || !window.fetch) return;
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 20000) : null;
+  fetch(base + "/health", { signal: ctrl ? ctrl.signal : undefined })
+    .then(function(res){ if (timer) clearTimeout(timer); return res.ok ? res.json() : null; })
+    .then(function(data){
+      if (!data) return;
+      state.backendAi = data.ai === true;
+      state.aiSetupShow = data.ai === false && !state.settings.apiKey.trim();
+      if (state.view === "chat") render();
+    })
+    .catch(function(){ if (timer) clearTimeout(timer); });
+}
+
 /* ----- Chat ----- */
 function chatHTML(){
   var st = s(), a = state.settings.assistantName || "Quanta";
@@ -1220,14 +1273,14 @@ function chatHTML(){
       '<button type="button" class="newchat" id="newChat">' + icon("plus") + esc(st.newChat) + '</button>' +
       '<div class="conv-list">' + (list || '<p class="no-chats">' + esc(st.noChatResults) + '</p>') + '</div>' +
     '</aside>' +
-    '<section class="chat-col">' +
+    '<section class="chat-col">' + aiSetupCardHTML() +
       '<div class="messages" id="messages">' + msgs + '</div>' +
       '<form class="composer" id="composer">' +
         '<button type="button" class="iconbtn' + (state.dictating ? ' listening' : '') + '" id="dictate" aria-label="' + esc(st.dictate) + '">' + icon(state.dictating ? "micOff" : "mic") + '</button>' +
         '<textarea id="composerInput" rows="1" placeholder="' + esc(st.placeholder(a)) + '" aria-label="' + esc(st.placeholder(a)) + '"></textarea>' +
         '<button type="submit" class="iconbtn send" aria-label="' + esc(st.send) + '">' + icon("send") + '</button>' +
       '</form>' +
-      '<p class="mode-note">' + esc(state.settings.apiKey.trim() ? st.modeAI : st.modeBasic) + '</p>' +
+      '<p class="mode-note">' + esc((state.settings.apiKey.trim() || state.backendAi) ? st.modeAI : st.modeBasic) + '</p>' +
     '</section></div>';
 }
 function scrollMessages(){
@@ -1462,6 +1515,23 @@ function bindView(){
   else if (state.view === "settings") bindSettings();
 }
 function bindChat(){
+  on(document.getElementById("aiSetupDismiss"), "click", function(){
+    state.aiSetupDismissed = true;
+    render();
+  });
+  on(document.getElementById("aiSetupForm"), "submit", function(e){
+    e.preventDefault();
+    var keyInput = document.getElementById("aiSetupKey");
+    var key = keyInput ? keyInput.value.trim() : "";
+    if (!key) { toast(s().setupEmpty); if (keyInput) keyInput.focus(); return; }
+    state.settings.apiKey = key;
+    if (keyInput) keyInput.value = "";
+    state.aiSetupShow = false;
+    saveState();
+    activeConv().messages.push({ role:"assistant", text:s().setupDone });
+    saveState();
+    render();
+  });
   var chatSearch = document.getElementById("chatSearch");
   on(chatSearch, "input", function(){
     state.chatQuery = chatSearch.value;
@@ -1637,6 +1707,10 @@ function bindSettings(){
 function downloadApp(){
   var clone = document.documentElement.cloneNode(true);
   var app = clone.querySelector("#app"); if (app) app.innerHTML = "";
+  ["#setApiKey", "#aiSetupKey"].forEach(function(sel){
+    var keyEl = clone.querySelector(sel);
+    if (keyEl) { keyEl.value = ""; keyEl.removeAttribute("value"); }
+  });
   var toastEl = clone.querySelector("#toast"); if (toastEl) { toastEl.textContent = ""; toastEl.className = "toast"; }
   var call = clone.querySelector(".call-overlay"); if (call) call.remove();
   clone.removeAttribute("data-theme");
@@ -1849,6 +1923,7 @@ function closeCall(){
 }
 
 render();
+checkBackendAi();
 </script>
 </body>
 </html>
