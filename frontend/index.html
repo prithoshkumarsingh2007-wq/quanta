@@ -730,7 +730,7 @@ var LANG_KEY = "quanta-language";
 var uid = 1;
 var state = {
   view:"chat",
-  settings:{ assistantName:"Quanta", userName:"Prithosh", language:"tanglish", style:"friendly", theme:"system", apiKey:"", apiModel:"gemini-2.5-flash", apiModelVerified:false, deployPin:"" },
+  settings:{ assistantName:"Quanta", userName:"Prithosh", language:"tanglish", style:"friendly", theme:"system", apiKey:"", apiModel:"gemini-2.5-flash", apiModelVerified:false, apiConfigCache:{}, deployPin:"" },
   conversations:[{ id:uid++, title:"", messages:[] }],
   activeConvId:1,
   goals:[], ideas:[], library:[], memories:[],
@@ -985,14 +985,40 @@ function geminiContents(history, userText){
   });
   return out;
 }
-function geminiBody(model, system, contents, opts, noThinkingRetry){
-  opts = opts || {};
-  var gen = { temperature:0.7, maxOutputTokens:opts.maxOutputTokens || 1024 };
-  /* Thinking adds big latency on 2.5/3 flash models; chat replies don't need it. */
-  if (!noThinkingRetry && /gemini-(2\.5|3)/.test(model) && /flash/.test(model)) {
-    gen.thinkingConfig = { thinkingBudget:0 };
+/* Per-model config level that Google accepts, remembered so later
+   replies skip failed attempts. 0=full (thinking off), 1=minimal
+   (temperature+maxOutputTokens only), 2=no generationConfig. Some
+   models (e.g. gemini-3.5-flash-lite) reject thinkingConfig with a
+   generic 400 "invalid argument", so 400s step the level down. */
+var geminiConfigCache={};
+function geminiConfigLevel(model){
+  if(typeof geminiConfigCache[model]==="number") return geminiConfigCache[model];
+  var saved=state.settings.apiConfigCache;
+  if(saved && typeof saved[model]==="number"){ geminiConfigCache[model]=saved[model]; return saved[model]; }
+  return 0;
+}
+function rememberGeminiConfig(key,model,level){
+  geminiConfigCache[model]=level;
+  if(state.settings.apiKey.trim()===key){
+    if(!state.settings.apiConfigCache || typeof state.settings.apiConfigCache!=="object") state.settings.apiConfigCache={};
+    if(state.settings.apiConfigCache[model]!==level){ state.settings.apiConfigCache[model]=level; saveState(); }
   }
-  return {body:{systemInstruction:{parts:[{text:system}]},contents:contents,generationConfig:gen}, gen:gen};
+}
+function geminiBody(model, system, contents, opts, level){
+  opts = opts || {};
+  if(typeof level!=="number") level=geminiConfigLevel(model);
+  var maxTok=Math.max(16,Math.min(8192,Math.round(opts.maxOutputTokens||1024)));
+  var body={systemInstruction:{parts:[{text:String(system||"")}]},contents:contents};
+  var gen=null;
+  if(level<2){
+    gen={temperature:0.7,maxOutputTokens:maxTok};
+    /* Thinking adds big latency on 2.5/3 flash models; chat replies don't need it. */
+    if(level===0 && /gemini-(2\.5|3)/.test(model) && /flash/.test(model)){
+      gen.thinkingConfig={thinkingBudget:0};
+    }
+    body.generationConfig=gen;
+  }
+  return {body:body,gen:gen,level:level};
 }
 function geminiText(data){
   var parts=data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts;
@@ -1018,8 +1044,8 @@ function withNetworkRetry(fn){
 function geminiCall(key, model, system, contents, opts){
   return withNetworkRetry(function(){ return geminiCallOnce(key, model, system, contents, opts); });
 }
-function geminiCallOnce(key, model, system, contents, opts, noThinkingRetry){
-  var req = geminiBody(model, system, contents, opts, noThinkingRetry);
+function geminiCallOnce(key, model, system, contents, opts, level){
+  var req = geminiBody(model, system, contents, opts, level);
   var gen = req.gen;
   return fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
     method:"POST",
@@ -1029,13 +1055,14 @@ function geminiCallOnce(key, model, system, contents, opts, noThinkingRetry){
     return res.json().catch(function(){return {};}).then(function(data){
       if(!res.ok){
         var msg=(data&&data.error&&data.error.message)||("HTTP "+res.status);
-        if (res.status===400 && gen.thinkingConfig && /thinking|generationconfig/i.test(msg)) {
-          return geminiCallOnce(key, model, system, contents, opts, true);
+        if (res.status===400 && req.level<2 && !/api key not valid|api_key_invalid/i.test(msg)) {
+          return geminiCallOnce(key, model, system, contents, opts, req.level+1);
         }
         var e=new Error(msg); e.status=res.status; throw e;
       }
       var text=geminiText(data);
       if(!text){var e2=new Error("Empty reply from Gemini"); e2.status=0; throw e2;}
+      rememberGeminiConfig(key,model,req.level);
       return text;
     });
   });
@@ -1045,8 +1072,8 @@ function geminiCallOnce(key, model, system, contents, opts, noThinkingRetry){
 function geminiStreamCall(key, model, system, contents, opts, onToken){
   return withNetworkRetry(function(){ return geminiStreamOnce(key, model, system, contents, opts, onToken); });
 }
-function geminiStreamOnce(key, model, system, contents, opts, onToken, noThinkingRetry){
-  var req = geminiBody(model, system, contents, opts, noThinkingRetry);
+function geminiStreamOnce(key, model, system, contents, opts, onToken, level){
+  var req = geminiBody(model, system, contents, opts, level);
   var gen = req.gen;
   return fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":streamGenerateContent?alt=sse",{
     method:"POST",
@@ -1056,8 +1083,8 @@ function geminiStreamOnce(key, model, system, contents, opts, onToken, noThinkin
     if(!res.ok){
       return res.json().catch(function(){return {};}).then(function(data){
         var msg=(data&&data.error&&data.error.message)||("HTTP "+res.status);
-        if (res.status===400 && gen.thinkingConfig && /thinking|generationconfig/i.test(msg)) {
-          return geminiStreamOnce(key, model, system, contents, opts, onToken, true);
+        if (res.status===400 && req.level<2 && !/api key not valid|api_key_invalid/i.test(msg)) {
+          return geminiStreamOnce(key, model, system, contents, opts, onToken, req.level+1);
         }
         var e=new Error(msg); e.status=res.status; throw e;
       });
@@ -1088,6 +1115,7 @@ function geminiStreamOnce(key, model, system, contents, opts, onToken, noThinkin
           buffer+=decoder.decode();
           buffer.split(/\r?\n/).forEach(handleLine);
           if(!full){ var e=new Error("Empty reply from Gemini"); e.status=0; throw e; }
+          rememberGeminiConfig(key,model,req.level);
           return full;
         }
         buffer+=decoder.decode(r.value,{stream:true});
@@ -1118,9 +1146,20 @@ function pickGeminiModels(models){
   }).map(function(m){return String(m.name).replace(/^models\//,"");});
   function special(name){return /embedding|image|tts|audio|live|veo|imagen|aqa/i.test(name);}
   function score(n){
+    /* Reliability first, then speed: proven 2.5 models before newer
+       3.x lite (which rejected our config), concrete before -latest. */
     var v=parseFloat((n.match(/gemini-([0-9.]+)/)||[])[1]||"0");
-    var cat=/flash-lite/.test(n)?0:/flash/.test(n)?1:2;
-    return cat*100 - v + (/preview|exp/.test(n)?5:0) + (/-latest$/.test(n)?50:0); /* concrete versions before -latest aliases (slow/unstable) */
+    var lite=/flash-lite/.test(n), flash=/flash/.test(n), base;
+    if(v===2.5&&lite) base=0;
+    else if(v===2.5&&flash) base=10;
+    else if(v>=3&&lite) base=20;
+    else if(v>=3&&flash) base=30;
+    else if(v===2&&lite) base=40;
+    else if(v===2&&flash) base=50;
+    else if(lite) base=60;
+    else if(flash) base=70;
+    else base=100;
+    return base + (/preview|exp/.test(n)?5:0) + (/-latest$/.test(n)?50:0);
   }
   return usable.filter(function(n){return !special(n);})
     .sort(function(a,b){return score(a)-score(b);});
@@ -1156,6 +1195,8 @@ function discoverGeminiModel(key,force){
 function geminiWithFallback(key, system, contents, opts){
   var tried=[];
   function isNotFound(err){return err.status===404||/not found|not supported/i.test(err.message||"");}
+  function isInvalidArg(err){return err.status===400&&!/api key not valid|api_key_invalid/i.test(err.message||"");}
+  function shouldTryNext(err){return isNotFound(err)||isNetworkError(err)||isInvalidArg(err);}
   function attemptList(models,discoveryNote){
     function attempt(i){
       if(i>=models.length){
@@ -1169,7 +1210,7 @@ function geminiWithFallback(key, system, contents, opts){
             if(err && err.partial) return err.partial + streamErrorNote(err);
             /* Streaming failed before any token: fall back to a plain
                request (skip only errors a retry cannot fix). */
-            if(err && (err.status===400||err.status===401||err.status===403||err.status===429)) throw err;
+            if(err && (err.status===401||err.status===403||err.status===429)) throw err;
             return geminiCall(key,models[i],system,contents,opts);
           })
         : geminiCall(key,models[i],system,contents,opts);
@@ -1182,7 +1223,7 @@ function geminiWithFallback(key, system, contents, opts){
         }
         return text;
       }).catch(function(err){
-        if((isNotFound(err)||isNetworkError(err))&&i+1<models.length) return attempt(i+1);
+        if(shouldTryNext(err)&&i+1<models.length) return attempt(i+1);
         err.triedModels=tried.slice(); err.discoveryNote=discoveryNote||"";
         throw err;
       });
@@ -1197,7 +1238,7 @@ function geminiWithFallback(key, system, contents, opts){
       !/-latest$/.test(state.settings.apiModel)) {
     geminiModelCache={key:key,model:state.settings.apiModel,candidates:[state.settings.apiModel]};
     return attemptList([state.settings.apiModel],"").catch(function(err){
-      if(!isNotFound(err) && !isNetworkError(err)) throw err;
+      if(!shouldTryNext(err)) throw err;
       state.settings.apiModelVerified=false; saveState();
       return discoverGeminiModel(key,true).then(function(fresh){
         var next=fresh.candidates.filter(function(m){return tried.indexOf(m)===-1;});
@@ -1211,7 +1252,7 @@ function geminiWithFallback(key, system, contents, opts){
     return attemptList(found.candidates.slice(0,4),
       "ListModels found "+found.candidates.length+" usable model(s), first: "+found.model)
       .catch(function(err){
-        if(!isNotFound(err) && !isNetworkError(err)) throw err;
+        if(!shouldTryNext(err)) throw err;
         /* 404/network despite discovery: rediscover fresh and try again once. */
         return discoverGeminiModel(key,true).then(function(fresh){
           var next=fresh.candidates.filter(function(m){return tried.indexOf(m)===-1;});
