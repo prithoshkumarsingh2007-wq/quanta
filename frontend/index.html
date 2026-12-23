@@ -980,17 +980,93 @@ function geminiCall(key, model, system, contents){
     });
   });
 }
-function geminiWithFallback(key, system, contents){
-  var preferred=(state.settings.apiModel||"gemini-2.5-flash").trim();
-  var models=[preferred,"gemini-2.0-flash","gemini-1.5-flash"].filter(function(m,i,a){return m&&a.indexOf(m)===i;});
-  function attempt(i){
-    return geminiCall(key,models[i],system,contents).catch(function(err){
-      var notFound=err.status===404||/not found|not supported/i.test(err.message||"");
-      if(notFound && i+1<models.length) return attempt(i+1);
-      throw err;
-    });
+/* Dynamic model discovery: model names change over time, so ask Google
+   which models this key can actually use instead of hard-coding names. */
+var geminiModelCache={key:"",model:"",candidates:[]};
+function pickGeminiModels(models){
+  var usable=(models||[]).filter(function(m){
+    return m && m.name && (m.supportedGenerationMethods||[]).indexOf("generateContent")!==-1;
+  }).map(function(m){return String(m.name).replace(/^models\//,"");});
+  function special(name){return /embedding|image|tts|audio|live|veo|imagen|aqa/i.test(name);}
+  var flash=usable.filter(function(n){return /flash/i.test(n)&&!special(n);});
+  var rest=usable.filter(function(n){return flash.indexOf(n)===-1&&!special(n);});
+  return flash.concat(rest);
+}
+function discoverGeminiModel(key,force){
+  if(!force&&geminiModelCache.key===key&&geminiModelCache.model){
+    return Promise.resolve(geminiModelCache);
   }
-  return attempt(0);
+  return fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",{
+    method:"GET",headers:{"x-goog-api-key":key}
+  }).then(function(res){
+    return res.json().catch(function(){return {};}).then(function(data){
+      if(!res.ok){
+        var msg=(data&&data.error&&data.error.message)||("HTTP "+res.status);
+        var e=new Error("ListModels failed ("+res.status+"): "+msg);
+        e.status=res.status; e.discoveryFailed=true; throw e;
+      }
+      var candidates=pickGeminiModels(data&&data.models);
+      if(!candidates.length){
+        var e2=new Error("ListModels returned no model supporting generateContent for this key");
+        e2.status=0; e2.discoveryFailed=true; throw e2;
+      }
+      geminiModelCache={key:key,model:candidates[0],candidates:candidates};
+      /* Cache the working model in settings/localStorage for the saved key. */
+      if(state.settings.apiKey.trim()===key&&state.settings.apiModel!==candidates[0]){
+        state.settings.apiModel=candidates[0]; saveState();
+      }
+      return geminiModelCache;
+    });
+  });
+}
+function geminiWithFallback(key, system, contents){
+  var tried=[];
+  function isNotFound(err){return err.status===404||/not found|not supported/i.test(err.message||"");}
+  function attemptList(models,discoveryNote){
+    function attempt(i){
+      if(i>=models.length){
+        var e=new Error("No available Gemini model worked");
+        e.status=404; e.triedModels=tried.slice(); e.discoveryNote=discoveryNote||"";
+        throw e;
+      }
+      tried.push(models[i]);
+      return geminiCall(key,models[i],system,contents).then(function(text){
+        geminiModelCache={key:key,model:models[i],
+          candidates:geminiModelCache.key===key?geminiModelCache.candidates:[models[i]]};
+        if(state.settings.apiKey.trim()===key&&state.settings.apiModel!==models[i]){
+          state.settings.apiModel=models[i]; saveState();
+        }
+        return text;
+      }).catch(function(err){
+        if(isNotFound(err)&&i+1<models.length) return attempt(i+1);
+        err.triedModels=tried.slice(); err.discoveryNote=discoveryNote||"";
+        throw err;
+      });
+    }
+    return attempt(0);
+  }
+  return discoverGeminiModel(key,false).then(function(found){
+    return attemptList(found.candidates.slice(0,4),
+      "ListModels found "+found.candidates.length+" usable model(s), first: "+found.model)
+      .catch(function(err){
+        if(!isNotFound(err)) throw err;
+        /* 404 despite discovery: rediscover fresh and try again once. */
+        return discoverGeminiModel(key,true).then(function(fresh){
+          var next=fresh.candidates.filter(function(m){return tried.indexOf(m)===-1;});
+          if(!next.length) throw err;
+          return attemptList(next.slice(0,4),
+            "Rediscovery found "+fresh.candidates.length+" usable model(s), first: "+fresh.model);
+        });
+      });
+  }).catch(function(err){
+    if(err&&err.triedModels) throw err; /* already tried discovered models */
+    if(err&&!err.discoveryFailed&&err.status!==undefined&&err.triedModels===undefined&&tried.length) throw err;
+    /* Discovery unavailable: sensible fallbacks only (no retired 1.5). */
+    var preferred=(state.settings.apiModel||"").trim();
+    var models=[preferred,"gemini-2.5-flash","gemini-2.0-flash"]
+      .filter(function(m,i,a){return m&&m!=="gemini-1.5-flash"&&a.indexOf(m)===i;});
+    return attemptList(models,"ListModels failed: "+((err&&err.message)||"unknown error"));
+  });
 }
 function aiErrorText(err){
   var lang=state.settings.language;
@@ -1002,9 +1078,12 @@ function aiErrorText(err){
     : /quota|429|resource/i.test(reason+" "+(err&&err.status))
     ? (lang==="english"?"Free quota may be finished for now — try again later.":"Free quota ippo mudinjirukalam — konjam neram kalichu try pannunga.")
     : (lang==="english"?"Check your internet and try again.":"Internet check panni marupadiyum try pannunga.");
-  if(lang==="tamil") return "⚠️ AI connect ஆகல, அதான் சரியா reply பண்ண முடியல.\nReason: "+reason+"\n"+hint;
-  if(lang==="english") return "⚠️ AI could not connect, so I can't reply properly yet.\nReason: "+reason+"\n"+hint;
-  return "⚠️ AI connect aagala, adhaan correct-a reply panna mudiyala.\nReason: "+reason+"\n"+hint;
+  var tried=(err&&err.triedModels&&err.triedModels.length)
+    ? (lang==="tamil"?"\nமுயன்ற models: ":lang==="english"?"\nModels tried: ":"\nModels tried: ")+err.triedModels.join(", ") : "";
+  var disc=(err&&err.discoveryNote)?"\n"+err.discoveryNote:"";
+  if(lang==="tamil") return "⚠️ AI connect ஆகல, அதான் சரியா reply பண்ண முடியல.\nReason: "+reason+tried+disc+"\n"+hint;
+  if(lang==="english") return "⚠️ AI could not connect, so I can't reply properly yet.\nReason: "+reason+tried+disc+"\n"+hint;
+  return "⚠️ AI connect aagala, adhaan correct-a reply panna mudiyala.\nReason: "+reason+tried+disc+"\n"+hint;
 }
 function aiReply(history,userText){
   var key=state.settings.apiKey.trim();
@@ -1566,6 +1645,9 @@ function bindChat(){
     if(btn){btn.disabled=true;btn.textContent="Checking…";}
     testGeminiKey(key).then(function(){
       state.settings.apiKey = key;
+      if (geminiModelCache.key === key && geminiModelCache.model) {
+        state.settings.apiModel = geminiModelCache.model;
+      }
       if (keyInput) keyInput.value = "";
       state.aiSetupShow = false;
       activeConv().messages.push({ role:"assistant", text:s().setupDone });
