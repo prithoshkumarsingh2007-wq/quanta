@@ -906,7 +906,7 @@ function aiReply(history, userText){
   var mem = state.memories.map(function(m){ return "- " + m.text; }).join("\n");
   var system = "You are " + state.settings.assistantName + ", a warm personal assistant" +
     (state.settings.userName ? " for " + state.settings.userName : "") +
-    ". Always reply in " + langName + ". Keep replies helpful and natural" +
+    ". Reply in the same language and script the user writes in (Tanglish stays Tanglish, Tamil stays Tamil, English stays English); default to " + langName + " if unclear. Answer the actual question directly. Keep replies helpful and natural" +
     (state.settings.style === "short" ? ", and short." : state.settings.style === "detailed" ? ", with useful detail." : ".") +
     (mem ? "\nRemember about the user:\n" + mem : "");
   var contents = history.slice(-12).map(function(m){
@@ -927,17 +927,23 @@ function aiReply(history, userText){
     return text;
   });
 }
-function backendReply(userText){
+function backendReply(history, userText){
   var base = (window.QUANTA_API_BASE || "").replace(/\/+$/, "");
   if (!base) return Promise.reject(new Error("no backend configured"));
   var lang = state.settings.language === "tamil" ? "tamil"
     : state.settings.language === "english" ? "english" : "tanglish";
+  /* Send recent turns so the backend AI replies with context. */
+  var recent = (history || []).slice(-10).map(function(m){
+    return { role: m.role === "user" ? "user" : "assistant",
+             text: String(m.text || "").slice(0, 4000) };
+  }).filter(function(m){ return m.text.trim(); });
   var ctrl = ("AbortController" in window) ? new AbortController() : null;
-  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 8000) : null;
+  /* Generous timeout: free-tier backend may cold-start, then AI generates. */
+  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 45000) : null;
   return fetch(base + "/api/chat", {
     method:"POST",
     headers:{ "Content-Type":"application/json" },
-    body: JSON.stringify({ message:userText, language:lang }),
+    body: JSON.stringify({ message:userText, language:lang, history:recent }),
     signal: ctrl ? ctrl.signal : undefined
   }).then(function(res){
     if (timer) clearTimeout(timer);
@@ -950,9 +956,12 @@ function backendReply(userText){
 }
 function getReply(history, userText){
   if (state.settings.apiKey.trim()) {
-    return aiReply(history, userText).catch(function(){ return localReply(userText); });
+    /* Own Settings key first; if that fails, try the backend AI before
+       dropping to the offline rule-based reply. */
+    return aiReply(history, userText).catch(function(){ return backendReply(history, userText); })
+      .catch(function(){ return localReply(userText); });
   }
-  return backendReply(userText).catch(function(){
+  return backendReply(history, userText).catch(function(){
     return new Promise(function(resolve){
       setTimeout(function(){ resolve(localReply(userText)); }, 650 + Math.random()*500);
     });
