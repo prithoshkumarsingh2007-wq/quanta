@@ -562,6 +562,11 @@
     max-width:560px; text-align:center; color:#e9d5ff; line-height:1.6; font-size:15px;
     max-height:22vh; overflow-y:auto; margin:0; padding:0 8px;
   }
+  .call-hear{
+    align-self:center; border:1px solid rgb(255 255 255 / .45); background:rgb(255 255 255 / .16);
+    color:#fff; border-radius:999px; padding:10px 20px; font-weight:800; margin:0 auto 14px; cursor:pointer;
+  }
+  .call-hear[hidden]{ display:none; }
   .call-type{ display:flex; gap:9px; width:min(560px,100%); margin:0 auto 16px; }
   .call-type input{
     flex:1; border:1px solid rgb(255 255 255 / .3); background:rgb(255 255 255 / .12);
@@ -2786,13 +2791,61 @@ function ttsLangFor(text){
 }
 function RecognitionCtor(){ return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
 var speakToken=0;
+var ttsUnlocked=false;
 if ("speechSynthesis" in window) {
   try { window.speechSynthesis.getVoices(); } catch (err) {}
   try { window.speechSynthesis.onvoiceschanged = function(){}; } catch (err) {}
 }
+/* Mobile Chrome/Android TTS often stays silent when the first utterance
+   is queued outside a user gesture, when the engine is left in a paused
+   state, or when a stuck queue is never cleared. Unlock it inside the
+   Call tap: clear any stuck queue, resume(), and speak a silent
+   utterance so later async replies are allowed to make sound. */
+function unlockTTS(){
+  if (!("speechSynthesis" in window)) return;
+  try {
+    var synth = window.speechSynthesis;
+    if (synth.paused) synth.resume();
+    if (synth.speaking || synth.pending) synth.cancel();
+    synth.resume();
+    var u = new SpeechSynthesisUtterance(".");
+    u.volume = 0; u.rate = 1.0; u.pitch = 0.9;
+    synth.speak(u);
+    synth.resume();
+    ttsUnlocked = true;
+  } catch (err) {}
+}
+/* getVoices() is frequently [] on first use on Android; picking a voice
+   (or setting a lang with no downloaded voice data) then fails silently.
+   Wait briefly for voiceschanged, then proceed with the default voice. */
+function ensureVoices(done){
+  if (!("speechSynthesis" in window)) { done(); return; }
+  var voices = [];
+  try { voices = window.speechSynthesis.getVoices() || []; } catch (err) {}
+  if (voices.length) { done(); return; }
+  var finished = false;
+  function finish(){ if (!finished) { finished = true; done(); } }
+  try {
+    window.speechSynthesis.addEventListener("voiceschanged", finish, { once:true });
+  } catch (err) {
+    try { window.speechSynthesis.onvoiceschanged = finish; } catch (e2) {}
+  }
+  setTimeout(finish, 800); /* never block the reply for long */
+}
+function showHearButton(){
+  var btn = document.getElementById("callHear");
+  if (btn && typeof call !== "undefined" && call && call.alive && call.lastReply) btn.hidden = false;
+}
+function hideHearButton(){
+  var btn = document.getElementById("callHear");
+  if (btn) btn.hidden = true;
+}
 function stopSpeaking(){
   speakToken++;
-  if ("speechSynthesis" in window) { try { window.speechSynthesis.cancel(); } catch (err) {} }
+  if ("speechSynthesis" in window) {
+    try { window.speechSynthesis.cancel(); } catch (err) {}
+    try { window.speechSynthesis.resume(); } catch (err) {}
+  }
 }
 /* Quanta's voice is a boy/male voice: strongly prefer male voices and
    avoid female ones. Android/Chrome voice names are inconsistent, so
@@ -2826,36 +2879,76 @@ function pickVoice(lang){
 }
 function speak(text, onDone){
   var myToken=++speakToken;
-  if (!("speechSynthesis" in window)) { if (onDone) onDone(); return; }
-  try {
-    window.speechSynthesis.cancel();
-    /* Speak only words: strip markdown/code/links/emoji. */
-    var clean=String(text||"").replace(/```[\s\S]*?```/g," ")
-      .replace(/https?:\/\/\S+/g," ").replace(/[*_#`>~|]/g,"")
-      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu," ")
-      .replace(/\s+/g," ").trim();
-    if(!clean){ if(onDone) onDone(); return; }
-    /* Sentence chunks start faster and end reliably on mobile. */
-    var chunks=clean.match(/[^.!?।]+[.!?।]?/g)||[clean];
-    chunks=chunks.map(function(c){return c.trim();}).filter(Boolean);
-    var lang=ttsLangFor(clean), voice=pickVoice(lang), idx=0, finished=false;
-    function finish(){ if(!finished&&myToken===speakToken){ finished=true; if(onDone) onDone(); } }
+  if (!("speechSynthesis" in window)) { showHearButton(); if (onDone) onDone(); return; }
+  var clean=String(text||"").replace(/```[\s\S]*?```/g," ")
+    .replace(/https?:\/\/\S+/g," ").replace(/[*_#`>~|]/g,"")
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu," ")
+    .replace(/\s+/g," ").trim();
+  if(!clean){ if(onDone) onDone(); return; }
+  /* Sentence chunks start faster and end reliably on mobile. */
+  var chunks=clean.match(/[^.!?।]+[.!?।]?/g)||[clean];
+  chunks=chunks.map(function(c){return c.trim();}).filter(Boolean);
+  var lang=ttsLangFor(clean), idx=0, finished=false;
+  function finish(){ if(!finished&&myToken===speakToken){ finished=true; if(onDone) onDone(); } }
+  ensureVoices(function(){
+    if(myToken!==speakToken) return; /* interrupted while voices loaded */
+    var synth=window.speechSynthesis;
+    /* Only cancel a genuinely stuck/active queue: cancel() immediately
+       before speak() makes Chrome drop the new utterance silently. */
+    var wasBusy=false;
+    try { wasBusy=!!(synth.speaking||synth.pending); if(wasBusy) synth.cancel(); } catch(err){}
+    try { synth.resume(); } catch(err){}
+    var voice=pickVoice(lang);
     function next(){
       if(myToken!==speakToken) return; /* interrupted / call ended */
       if(idx>=chunks.length){ finish(); return; }
-      var chunk=chunks[idx++];
-      var u=new SpeechSynthesisUtterance(chunk);
-      u.lang=lang; u.rate=1.0; u.pitch=0.9; /* boy voice: slightly lower pitch */
-      if(voice) u.voice=voice;
-      var advanced=false;
-      function advance(){ if(!advanced){ advanced=true; next(); } }
-      u.onend=advance; u.onerror=advance;
-      window.speechSynthesis.speak(u);
-      /* Watchdog: some mobile browsers never fire onend. */
-      setTimeout(advance, Math.max(3500, chunk.length*130));
+      tryChunk(chunks[idx++], 0);
     }
-    next();
-  } catch (err) { if (onDone) onDone(); }
+    function tryChunk(chunk, attempt){
+      if(myToken!==speakToken) return;
+      var u=new SpeechSynthesisUtterance(chunk);
+      u.volume=1; u.rate=1.0;
+      if(attempt===0){
+        u.lang=lang; u.pitch=0.9; /* boy voice: male pick + lower pitch */
+        if(voice) u.voice=voice;
+      } else {
+        /* Fallback: default voice, no lang constraint. A picked voice or
+           a lang with no downloaded voice data (common for en-IN/ta-IN)
+           fails silently on Android; the default voice still speaks. */
+        u.pitch=0.9;
+      }
+      var settled=false, started=false;
+      function advance(){ if(!settled){ settled=true; next(); } }
+      function fail(){
+        if(settled||myToken!==speakToken) return;
+        settled=true;
+        if(attempt===0){ try{ synth.cancel(); }catch(err){} try{ synth.resume(); }catch(err){}
+          setTimeout(function(){ tryChunk(chunk, 1); }, 80); }
+        else { showHearButton(); next(); } /* text stays visible + replay */
+      }
+      u.onstart=function(){ started=true; hideHearButton(); };
+      u.onend=advance;
+      u.onerror=function(){ if(myToken===speakToken) fail(); };
+      try { synth.resume(); } catch(err){}
+      try { synth.speak(u); } catch(err){ fail(); return; }
+      try { synth.resume(); } catch(err){}
+      /* If nothing actually started, the engine swallowed it (blocked /
+         paused / no voice data): retry once with the default voice,
+         then surface the Tap-to-hear button instead of silent failure. */
+      setTimeout(function(){
+        if(settled||started||myToken!==speakToken) return;
+        try { if(synth.paused) synth.resume(); } catch(err){}
+        setTimeout(function(){
+          if(settled||started||myToken!==speakToken) return;
+          if(!synth.speaking) fail();
+        }, 700);
+      }, 900);
+      /* Watchdog: some mobile browsers never fire onend. */
+      setTimeout(advance, Math.max(4000, chunk.length*140));
+    }
+    /* Small gap after cancel() so Chrome does not drop the utterance. */
+    if(wasBusy) setTimeout(next, 80); else next();
+  });
 }
 function dictate(input){
   var Ctor = RecognitionCtor();
@@ -2893,8 +2986,12 @@ function dictate(input){
 var call = null;
 function openCall(){
   if (call || !currentAccount) return;
+  unlockTTS(); /* inside the Call tap gesture: unlocks async TTS */
+  hideHearButton();
   var st = s(), a = state.settings.assistantName || "Quanta";
-  call = { phase:"listening", muted:false, speaker:true, seconds:0, rec:null, line:"", timer:null, alive:true, restartTimer:null, errors:0, turn:0 };
+  /* Speaker defaults ON every call and is never persisted, so a muted
+     state can never silently carry over. */
+  call = { phase:"listening", muted:false, speaker:true, seconds:0, rec:null, line:"", lastReply:"", timer:null, alive:true, restartTimer:null, errors:0, turn:0 };
   var overlay = document.createElement("div");
   overlay.className = "call-overlay";
   overlay.id = "callOverlay";
@@ -2909,6 +3006,7 @@ function openCall(){
       '<p class="call-status" id="callStatus" aria-live="polite"></p>' +
       '<p class="call-line" id="callLine"></p>' +
     '</div>' +
+    '<button type="button" class="call-hear" id="callHear" hidden>\uD83D\uDD0A Tap to hear</button>' +
     '<form class="call-type" id="callTypeForm"><input id="callTypeInput" placeholder="' + esc(st.typeInCall) + '" aria-label="' + esc(st.typeInCall) + '" autocomplete="off" />' +
     '<button type="submit">' + esc(st.typeSend) + '</button></form>' +
     '<div class="call-controls">' +
@@ -2946,6 +3044,16 @@ function openCall(){
     this.innerHTML = icon(call.speaker ? "volume" : "volumeOff");
     if (!call.speaker) { stopSpeaking(); if (call.phase === "speaking") goListening(150); }
   });
+  document.getElementById("callHear").addEventListener("click", function(){
+    if (!call || !call.alive || !call.lastReply) return;
+    unlockTTS(); /* this tap is the gesture that unblocks TTS */
+    call.speaker = true;
+    var spk = document.getElementById("callSpeaker");
+    if (spk) { spk.classList.remove("off"); spk.innerHTML = icon("volume"); }
+    stopListening();
+    call.phase = "speaking"; call.line = call.lastReply; updateCallUI();
+    speak(call.lastReply, function(){ goListening(450); });
+  });
   document.getElementById("callStage").addEventListener("click", function(){
     if (call && call.alive && call.phase === "speaking" && !call.muted) interruptCall();
   });
@@ -2958,6 +3066,7 @@ function openCall(){
 
   var greeting = st.callGreeting(a);
   call.line = greeting;
+  call.lastReply = greeting;
   call.phase = "speaking";
   updateCallUI();
   if (call.speaker) speak(greeting, function(){ goListening(450); });
@@ -3088,6 +3197,7 @@ function handleCallSpeech(text){
     if (!call || !call.alive || myTurn !== call.turn) return;
     call.phase = "speaking";
     call.line = reply;
+    call.lastReply = reply;
     updateCallUI();
     if (reply.indexOf("⚠️") !== -1) mascotError();
     if (call.speaker) speak(reply, function(){ goListening(450); });

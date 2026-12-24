@@ -4,7 +4,7 @@
    clients.claim), old caches are deleted, and page/index.html requests
    are network-first so the installed app always picks up the latest
    version, falling back to cache only when offline. */
-var CACHE = "quanta-shell-v4";
+var CACHE = "quanta-shell-v5";
 var SHELL = [
   "./",
   "./index.html",
