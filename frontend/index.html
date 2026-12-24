@@ -105,15 +105,6 @@
   .topbar h2{ margin:0; font-size:19px; letter-spacing:-.01em; }
   .topbar .sub{ margin:1px 0 0; font-size:12.5px; color:var(--dim); }
   .topbar .spacer{ flex:1; }
-  .langseg{
-    display:flex; background:var(--surface2); border:1px solid var(--border);
-    border-radius:999px; padding:3px; gap:2px;
-  }
-  .langseg button{
-    border:0; background:transparent; padding:7px 13px; border-radius:999px;
-    font-weight:700; font-size:13.5px; color:var(--dim); min-height:36px;
-  }
-  .langseg button[aria-pressed="true"]{ background:var(--grad); color:#fff; box-shadow:var(--shadow); }
   .callbtn{
     border:0; border-radius:999px; padding:10px 18px; background:var(--grad); color:#fff;
     font-weight:700; display:inline-flex; align-items:center; gap:8px; box-shadow:var(--shadow);
@@ -354,7 +345,7 @@
   .login-card h1{ margin:2px 0 4px; font-size:30px; letter-spacing:-.02em;
     background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .login-card .login-sub{ margin:0 0 16px; color:var(--dim); font-size:14px; line-height:1.55; }
-  .login-card .langseg{ justify-content:center; margin:0 auto 16px; width:fit-content; }
+  .login-card
   .auth-tabs{ display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--surface2);
     border:1px solid var(--border); border-radius:14px; padding:4px; margin-bottom:16px; }
   .auth-tabs button{ border:0; background:transparent; border-radius:11px; padding:10px 8px;
@@ -614,7 +605,6 @@
     .mobile-top{ padding:9px 12px; }
     .topbar h2{ font-size:16px; white-space:nowrap; }
     .topbar .sub{ display:none; }
-    .langseg button{ padding:6px 8px; font-size:12px; }
     .callbtn{ padding:9px 14px; }
     .callbtn .lbl{ display:none; }
     .view{ padding:14px 12px 18px; }
@@ -700,8 +690,11 @@ var ICONS = {
 function icon(name){ return ICONS[name] || ""; }
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 /* ---------------- Interface language ----------------
-   The selected language drives the WHOLE interface: nav, headings,
-   buttons, placeholders, empty states, call screen and replies. */
+   The interface is ALWAYS English (no language picker). Conversation
+   replies follow the language/script the user speaks or writes in:
+   Tanglish -> Tanglish, Tamil -> Tamil, English -> English.
+   Tanglish/Tamil string tables below are kept only so local (no-key)
+   replies and error notes can answer in the user's language. */
 var STRINGS = {
 tanglish: {
   yourAssistant:"Ungaloda AI assistant", speaks:"Tanglish-la pesum",
@@ -786,7 +779,7 @@ tanglish: {
   untitled:"Pudhu arattai"
 },
 english: {
-  yourAssistant:"Your AI assistant", speaks:"Speaks English",
+  yourAssistant:"Your AI assistant", speaks:"Replies in your language",
   navChat:"Chat", navGoals:"Goals", navIdeas:"Ideas", navLibrary:"Library", navMemory:"Memory", navSettings:"Settings",
   call:"Call", voiceCallBtn:"Talk on a voice call", newChat:"New chat", chats:"Chats",
   deleteChat:"Delete chat", menu:"Menu", closeMenu:"Close menu", chatHistory:"Chat history", you:"You", searchChatsPh:"Search chats…", noChatResults:"No chats match that search.",
@@ -817,7 +810,7 @@ english: {
   memStarters:function(n){ return ["My name is " + (n || "…"),"I like speaking Tanglish","I wake up early every morning"]; },
   settingsTitle:"Settings", settingsSub:"Make Quanta yours",
   assistantName:"Assistant name", userName:"Your name",
-  language:"Language", languageHint:"The language you pick is used across the whole app and in the assistant's replies.",
+  language:"Language", languageHint:"The interface is in English. Quanta replies in whatever language you speak or write.",
   style:"Reply style", styleFriendly:"Friendly", styleShort:"Short & sweet", styleDetailed:"Detailed",
   theme:"Appearance", themeSystem:"Match device", themeLight:"Light", themeDark:"Dark",
   apiTitle:"Full AI (optional)", apiHint:"Add a Gemini API key and Quanta answers like a real AI. The key is saved only in this browser and is sent only to Google Gemini. Without a key you get basic replies.",
@@ -837,7 +830,7 @@ english: {
   deployNotConfigured:function(){ return "Deploy setup isn't finished yet — the backend needs its GitHub/Vercel tokens and PIN set before I can deploy directly. This button will work once that's done."; },
   deployWrongPin:"That PIN isn't right. Put the correct deploy PIN in Settings and try again.",
   deployFailed:function(m){ return "Couldn't deploy: " + m + "\nPlease try again."; },
-  sessionNote:"Chats, goals, ideas, notes, memory and your language are saved in this browser (localStorage), so they are still here after a refresh. Your Gemini key is saved in this browser too.",
+  sessionNote:"Chats, goals, ideas, notes and memory are saved in this browser (localStorage), so they are still here after a refresh. Your Gemini key is saved in this browser too.",
   saved:"Saved", deleted:"Deleted", added:"Added",
   delete:"Delete", save:"Save",
   callListening:"Listening… go ahead", callThinking:"Thinking…", callSpeaking:"Speaking…",
@@ -847,7 +840,7 @@ english: {
   endCall:"End call", mute:"Mute", unmute:"Unmute", speaker:"Speaker",
   typeInCall:"No mic? Type here…", typeSend:"Send",
   callWith:function(a){ return "Voice call with " + a; },
-  railTip:"Switch the language above and the whole interface follows.",
+  railTip:"Chat or call in English, Tanglish or Tamil — Quanta replies in your language.",
   authWelcome:"Welcome to Quanta!", authSub:"Log in first to see your personal chats. Your chats are visible only when you log in with your ID.",
   signIn:"Sign in", createAccount:"Create account", authName:"Your name", authNamePh:"Enter your name",
   authId:"Email or username", authIdPh:"Enter email / username", authPw:"Password", authPwPh:"Enter your password",
@@ -950,15 +943,11 @@ tamil: {
   untitled:"புதிய அரட்டை"
 }
 };
-var LANGS = [
-  { id:"tanglish", label:"Tanglish" },
-  { id:"english", label:"English" },
-  { id:"tamil", label:"தமிழ்" }
-];
 
 /* ---------------- State (saved in localStorage) ----------------
-   Chat history, goals, ideas, library notes, memory, settings and
-   the language choice persist in this browser across refreshes.
+   Chat history, goals, ideas, library notes, memory and settings
+   persist in this browser across refreshes. Interface language is
+   fixed to English; any saved language choice is migrated away.
    The Gemini key is saved only in this browser (localStorage)
    and sent only to Google Gemini API. */
 var STORAGE_KEY = "quanta-state-v1"; /* legacy pre-login shared data */
@@ -971,7 +960,7 @@ function accountStorageKey(id){ return "quanta-state-v1:" + id; }
 var uid = 1;
 var state = {
   view:"chat",
-  settings:{ assistantName:"Quanta", userName:"", language:"tanglish", style:"friendly", theme:"system", apiKey:"", apiModel:"gemini-2.5-flash", apiModelVerified:false, apiConfigCache:{}, deployPin:"" },
+  settings:{ assistantName:"Quanta", userName:"", language:"english", style:"friendly", theme:"system", apiKey:"", apiModel:"gemini-2.5-flash", apiModelVerified:false, apiConfigCache:{}, deployPin:"" },
   conversations:[{ id:uid++, title:"", messages:[] }],
   activeConvId:1,
   goals:[], ideas:[], library:[], memories:[],
@@ -981,7 +970,8 @@ var state = {
 state.activeConvId = state.conversations[0].id;
 function saveState(){
   try {
-    localStorage.setItem(LANG_KEY, state.settings.language);
+    state.settings.language = "english";
+    localStorage.setItem(LANG_KEY, "english");
     if (!currentAccount) return; /* never write personal data while logged out */
     var set = {};
     for (var k in state.settings) set[k] = state.settings[k];
@@ -995,8 +985,8 @@ function saveState(){
   } catch (err) { /* storage unavailable (private mode etc.) — app still works for the session */ }
 }
 function resetPersonalState(){
-  var lang = state.settings.language, theme = state.settings.theme;
-  state.settings = { assistantName:"Quanta", userName:"", language:lang, style:"friendly", theme:theme, apiKey:"", apiModel:"gemini-2.5-flash", apiModelVerified:false, apiConfigCache:{}, deployPin:"" };
+  var theme = state.settings.theme;
+  state.settings = { assistantName:"Quanta", userName:"", language:"english", style:"friendly", theme:theme, apiKey:"", apiModel:"gemini-2.5-flash", apiModelVerified:false, apiConfigCache:{}, deployPin:"" };
   state.conversations = [{ id:1, title:"", messages:[] }];
   state.activeConvId = 1;
   state.goals = []; state.ideas = []; state.library = []; state.memories = [];
@@ -1034,10 +1024,11 @@ function loadState(storageKey){
         });
       }
     }
-    var savedLang = localStorage.getItem(LANG_KEY);
-    if (savedLang && STRINGS[savedLang]) state.settings.language = savedLang;
+    /* Interface is always English now — migrate any saved choice. */
+    state.settings.language = "english";
+    try { localStorage.setItem(LANG_KEY, "english"); } catch (e2) {}
   } catch (err) { /* corrupted/blocked storage — start fresh */ }
-  if (!STRINGS[state.settings.language]) state.settings.language = "tanglish";
+  state.settings.language = "english";
   var maxId = 0, foundActive = false;
   [state.conversations, state.goals, state.ideas, state.library, state.memories].forEach(function(arr){
     arr.forEach(function(x){ if (typeof x.id === "number" && x.id > maxId) maxId = x.id; });
@@ -1198,10 +1189,8 @@ function googleAccount(profile){
   return account;
 }
 function bootAuth(){
-  try {
-    var savedLang = localStorage.getItem(LANG_KEY);
-    if (savedLang && STRINGS[savedLang]) state.settings.language = savedLang;
-  } catch (err) {}
+  state.settings.language = "english";
+  try { localStorage.setItem(LANG_KEY, "english"); } catch (err) {}
   var account = restoreSession();
   if (account) {
     currentAccount = { id:account.id, name:account.name, identifier:account.identifier, provider:account.provider || "local" };
@@ -1212,7 +1201,7 @@ function bootAuth(){
   }
 }
 bootAuth();
-function s(){ return STRINGS[state.settings.language]; }
+function s(){ return STRINGS.english; } /* interface always English */
 function displayName(){
   return (currentAccount && currentAccount.name) || state.settings.userName || "";
 }
@@ -1228,7 +1217,33 @@ function toast(msg){
   toastTimer = setTimeout(function(){ el.classList.remove("show"); }, 2200);
 }
 /* ---------------- Built-in replies ----------------
-   Used when no API key is set. Answers in the selected language. */
+   Used when no API key is set. Answers in the language/script the
+   user just used (detected from their message), not a setting. */
+function detectReplyLang(text){
+  var raw = String(text || "");
+  if (/[\u0B80-\u0BFF]/.test(raw)) return "tamil"; /* Tamil script */
+  var t = " " + raw.toLowerCase().replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ") + " ";
+  var markers = [" enna "," eppadi "," epdi "," sollu "," sollunga "," pannu "," pannunga ",
+    " venum "," vendam "," illa "," irukku "," irukka "," enakku "," unakku "," neenga ",
+    " naan "," nee "," podu "," kodu "," paaru "," kelunga "," pesu "," pesunga ",
+    " vanakkam "," nandri "," seri "," sari "," aama "," puriyala "," puriyudhu ",
+    " mudiyum "," mudiyala "," eppo "," enga "," yaaru "," eppadi irukka "," nalla ",
+    " romba "," konjam "," ippo "," inniku "," naalaiku "," saaptiya "," saptiya ",
+    " paakalaam "," theriyum "," theriyala "," purinjiducha "," pandra "," panra ",
+    " solra "," kekuren "," pesuren "," varen "," poren "," aachu "," aayiduchu ",
+    " kudunga "," thaa "," vaa "," po "," da "," di "," machi "," bro "];
+  var hits = 0;
+  for (var i = 0; i < markers.length; i++) if (t.indexOf(markers[i]) !== -1) hits++;
+  /* Tanglish words often end in -nga/-nu/-la/-ku/-dhaan suffixes. */
+  if (/\b\w+(nga|nu|la|ku|dhaan|thaan|aachu)\b/.test(t)) hits++;
+  return hits >= 1 ? "tanglish" : "english";
+}
+function replyLangName(text){
+  var l = detectReplyLang(text);
+  return l === "tamil" ? "Tamil (Tamil script)"
+    : l === "tanglish" ? "Tanglish (Tamil written in English letters, friendly spoken style)"
+    : "English";
+}
 function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
 function has(text, words){
   for (var i=0;i<words.length;i++) if (text.indexOf(words[i]) !== -1) return true;
@@ -1244,7 +1259,7 @@ function tryMath(text){
   return (Math.round(r*10000)/10000).toString();
 }
 function localReply(raw){
-  var lang = state.settings.language;
+  var lang = detectReplyLang(raw);
   var t = " " + raw.toLowerCase().trim() + " ";
   var name = displayName();
   var a = state.settings.assistantName || "Quanta";
@@ -1372,7 +1387,7 @@ function localReply(raw){
 
 /* Optional full AI via the user's own Gemini key (browser-direct). */
 function geminiContents(history, userText){
-  var raw=(history||[]).slice(-6).map(function(m){
+  var raw=(history||[]).slice(-10).map(function(m){
     return {role:m.role==="user"?"user":"model", text:String(m.text||"").slice(0,2500)};
   }).filter(function(m){return m.text.trim();});
   raw.push({role:"user", text:String(userText||"").slice(0,8000)});
@@ -1532,7 +1547,7 @@ function geminiStreamOnce(key, model, system, contents, opts, onToken, level){
   });
 }
 function streamErrorNote(err){
-  var lang=state.settings.language;
+  var lang=detectReplyLang(window.__quantaLastUserText || "");
   if(lang==="tamil") return "\n\n⚠️ Reply நடுவுல நின்னுடுச்சு ("+((err&&err.message)||"error")+"). மறுபடியும் கேளுங்க.";
   if(lang==="english") return "\n\n⚠️ The reply stopped midway ("+((err&&err.message)||"error")+"). Please ask again.";
   return "\n\n⚠️ Reply naduvula ninnuduchu ("+((err&&err.message)||"error")+"). Marupadiyum kelunga.";
@@ -1671,8 +1686,8 @@ function geminiWithFallback(key, system, contents, opts){
     return attemptList(models,"ListModels failed: "+((err&&err.message)||"unknown error"));
   });
 }
-function aiErrorText(err){
-  var lang=state.settings.language;
+function aiErrorText(err, userText){
+  var lang=detectReplyLang(userText || window.__quantaLastUserText || "");
   var reason=(err&&err.message)||"unknown error";
   var hint=/api key|api_key|invalid|permission|403|400/i.test(reason+" "+(err&&err.status))
     ? (lang==="tamil"?"Key சரியா இருக்கான்னு Settings-ல check பண்ணுங்க, இல்லனா AI Studio-ல இருந்து மறுபடியும் copy பண்ணி paste பண்ணுங்க."
@@ -1690,12 +1705,14 @@ function aiErrorText(err){
 }
 function aiReply(history,userText,onToken,opts){
   var key=state.settings.apiKey.trim();
-  var langName=state.settings.language==="tamil"?"Tamil (Tamil script)":state.settings.language==="english"?"English":"Tanglish (Tamil written in English letters, friendly spoken style)";
+  window.__quantaLastUserText = userText;
   var mem=state.memories.map(function(m){return "- "+m.text;}).join("\n");
-  var system="You are "+state.settings.assistantName+", a warm personal assistant"+(displayName()?" for "+displayName()+". Address the user as "+displayName():"")+
-    ". Reply in the same language and script the user writes in (Tanglish stays Tanglish, Tamil stays Tamil, English stays English); default to "+langName+" if unclear. Answer the actual question directly. Keep replies helpful and natural"+
+  var system="You are "+state.settings.assistantName+", a warm personal assistant"+(displayName()? " for "+displayName()+". Address the user as "+displayName():"")+".\n"+
+    "UNDERSTAND FIRST: The user may speak or write in Tanglish (Tamil in English letters, e.g. 'enna pandra', 'sollu', 'puriyala'), Tamil script, English, or a mix of all three in one message. Voice messages come from speech recognition, so words may be mis-heard, mis-spelled, run together or missing punctuation (e.g. 'enna pandra' heard as 'enna panra', names and English words mixed into Tanglish). Infer the user's real intent from context and imperfect transcription instead of taking garbled words literally. Never complain about spelling or transcription.\n"+
+    "REPLY LANGUAGE: Always reply in the same language and script as the user's LATEST message: Tanglish stays Tanglish, Tamil script stays Tamil script, English stays English, mixed stays mixed in a similar way. The app interface being in English does NOT mean you reply in English. If the latest message is too short to tell (e.g. 'ok', 'yes', a name), continue in the language of the conversation so far. Detected language of the latest message: "+replyLangName(userText)+".\n"+
+    "ANSWER PROPERLY: Answer exactly what the user actually said or asked, directly and specifically, using the conversation history so follow-ups ('adhu', 'that one', 'marupadiyum sollu') make sense. Never give a generic menu of examples or an unrelated reply. If they greet you, greet back naturally and ask how they are. If they ask a question, answer that question. If they tell you something, respond to that thing. Only if the intent is truly impossible to work out, ask ONE short clarifying question in their language — otherwise make the best sensible interpretation and answer. Do not invent live facts (prices, news, weather) you cannot know; say so plainly in their language. Keep replies helpful and natural"+
     (state.settings.style==="short"?", and short.":state.settings.style==="detailed"?", with useful detail.":".")+
-    ((opts&&opts.voice)?" This is a live voice call: reply conversationally in 1-3 short sentences unless the user asks for detail. No markdown, lists, links or code — only words meant to be spoken aloud.":"")+
+    ((opts&&opts.voice)?"\nVOICE CALL: This is a live voice call. The user's words were transcribed by speech recognition and may contain errors — work out what they meant and reply to that. Reply conversationally in 1-3 short sentences in the same language they spoke, unless they ask for detail. No markdown, lists, links or code — only words meant to be spoken aloud.":"")+
     (mem?"\nRemember about the user:\n"+mem:"");
   var maxTok=(opts&&opts.voice)?256:isDeployIntent(userText)?8192:
     state.settings.style==="short"?512:
@@ -1708,10 +1725,9 @@ function testGeminiKey(key){
 function backendReply(history, userText){
   var base = (window.QUANTA_API_BASE || "").replace(/\/+$/, "");
   if (!base) return Promise.reject(new Error("no backend configured"));
-  var lang = state.settings.language === "tamil" ? "tamil"
-    : state.settings.language === "english" ? "english" : "tanglish";
+  var lang = detectReplyLang(userText);
   /* Send recent turns so the backend AI replies with context. */
-  var recent = (history || []).slice(-6).map(function(m){
+  var recent = (history || []).slice(-10).map(function(m){
     return { role: m.role === "user" ? "user" : "assistant",
              text: String(m.text || "").slice(0, 4000) };
   }).filter(function(m){ return m.text.trim(); });
@@ -1735,7 +1751,7 @@ function backendReply(history, userText){
 function getReply(history,userText,onToken,opts){
   if(state.settings.apiKey.trim()){
     /* Own key set: never mask Gemini errors with unrelated rule replies. */
-    return aiReply(history,userText,onToken,opts).catch(function(err){ return aiErrorText(err); });
+    return aiReply(history,userText,onToken,opts).catch(function(err){ return aiErrorText(err, userText); });
   }
   return backendReply(history,userText).catch(function(){
     return localReply(userText);
@@ -1801,7 +1817,7 @@ function runDeploy(btn, html, title){
       state.settings.deployPin = ""; saveState(); finish(st.deployWrongPin);
     } else finish(st.deployFailed((r.data && r.data.message) || ("HTTP " + r.status)));
   }).catch(function(){
-    finish(st.deployFailed("backend reach aagala"));
+    finish(st.deployFailed("backend not reachable"));
   });
 }
 /* ---------------- Rendering ---------------- */
@@ -1820,12 +1836,6 @@ function viewTitle(){
 function viewSub(){
   var map = { chat:s().speaks, goals:s().goalsSub, ideas:s().ideasSub, library:s().librarySub, memory:s().memorySub, settings:s().settingsSub };
   return map[state.view];
-}
-function langSegHTML(){
-  return '<div class="langseg" role="group" aria-label="' + esc(s().language) + '">' +
-    LANGS.map(function(l){
-      return '<button type="button" data-lang="' + l.id + '" aria-pressed="' + (state.settings.language===l.id) + '">' + l.label + '</button>';
-    }).join("") + '</div>';
 }
 function drawerHTML(){
   var st = s(), a = state.settings.assistantName || "Quanta";
@@ -2020,7 +2030,6 @@ function loginHTML(){
   return '<div class="login-screen"><div class="login-card">' +
     '<div class="login-buddy">' + mascotHTML("qbuddy-login") + '</div>' +
     '<h1>Quanta</h1><p class="login-sub"><strong>' + esc(st.authWelcome) + '</strong><br>' + esc(st.authSub) + '</p>' +
-    langSegHTML() +
     '<div class="auth-tabs" role="tablist">' +
       '<button type="button" role="tab" data-auth-tab="signin" aria-selected="' + (!isCreate) + '">' + esc(st.signIn) + '</button>' +
       '<button type="button" role="tab" data-auth-tab="create" aria-selected="' + isCreate + '">' + esc(st.createAccount) + '</button>' +
@@ -2048,13 +2057,6 @@ function loginHTML(){
 }
 function authFail(msg){ authBusy = false; authError = msg; mascotError(); render(true); }
 function bindAuth(){
-  all("[data-lang]").forEach(function(b){
-    b.addEventListener("click", function(){
-      state.settings.language = b.getAttribute("data-lang");
-      try { localStorage.setItem(LANG_KEY, state.settings.language); } catch (err) {}
-      authError = ""; render(true);
-    });
-  });
   all("[data-auth-tab]").forEach(function(b){
     b.addEventListener("click", function(){
       authMode = b.getAttribute("data-auth-tab"); authError = ""; authShowPw = false; render(true);
@@ -2119,7 +2121,7 @@ function startGoogleSignIn(){
 
 function render(noSave){
   var st = s(), a = state.settings.assistantName || "Quanta";
-  document.documentElement.lang = state.settings.language === "tamil" ? "ta" : "en";
+  document.documentElement.lang = "en";
   document.title = a;
   if (state.settings.theme === "system") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme", state.settings.theme);
@@ -2156,7 +2158,7 @@ function render(noSave){
         '<button type="button" class="callbtn" data-call aria-label="' + esc(st.voiceCallBtn) + '">' + icon("phone") + '<span class="lbl">' + esc(st.call) + '</span></button>' +
       '</div>' +
       '<header class="topbar">' + hamburgerHTML() + (state.view === "chat" ? '' : mascotHTML("qbuddy-top")) + '<div><h2>' + esc(viewTitle()) + '</h2><p class="sub">' + esc(viewSub()) + '</p></div>' +
-        '<div class="spacer"></div>' + langSegHTML() +
+        '<div class="spacer"></div>' +
         '<button type="button" class="callbtn" data-call>' + icon("phone") + '<span class="lbl">' + esc(st.call) + '</span></button>' +
       '</header>' +
       '<main class="view" id="view">' + viewHTML() + '</main>' +
@@ -2288,6 +2290,7 @@ function scrollMessages(){
 function sendMessage(text){
   text = (text || "").trim();
   if (!text || state.typing) return;
+  window.__quantaLastUserText = text;
   var conv = activeConv();
   var history = conv.messages.slice();
   conv.messages.push({ role:"user", text:text });
@@ -2430,8 +2433,7 @@ function settingsHTML(){
         '<div class="field"><label for="setAssistant">' + esc(st.assistantName) + '</label><input id="setAssistant" value="' + esc(set.assistantName) + '" autocomplete="off" /></div>' +
         '<div class="field"><label for="setUser">' + esc(st.userName) + '</label><input id="setUser" value="' + esc(set.userName) + '" autocomplete="off" /></div>' +
       '</div>' +
-      sel("setLang", st.language, set.language, [["tanglish","Tanglish"],["english","English"],["tamil","தமிழ் (Tamil)"]]) +
-      '<p class="hint" style="margin-top:-6px">' + esc(st.languageHint) + '</p>' +
+      '<p class="hint">' + esc(st.languageHint) + '</p>' +
       '<div class="row">' +
         sel("setStyle", st.style, set.style, [["friendly",st.styleFriendly],["short",st.styleShort],["detailed",st.styleDetailed]]) +
         sel("setTheme", st.theme, set.theme, [["system",st.themeSystem],["light",st.themeLight],["dark",st.themeDark]]) +
@@ -2518,12 +2520,6 @@ function bindCommon(){
       if (e.key === "Escape" && state.drawerOpen) { state.drawerOpen = false; render(true); }
     });
   }
-  all("[data-lang]").forEach(function(b){
-    b.addEventListener("click", function(){
-      state.settings.language = b.getAttribute("data-lang");
-      render();
-    });
-  });
   all("[data-call]").forEach(function(b){
     b.addEventListener("click", openCall);
   });
@@ -2753,9 +2749,6 @@ function bindSettings(){
     });
   });
   bindText("setDeployPin", "deployPin", false);
-  on(document.getElementById("setLang"), "change", function(e){
-    state.settings.language = e.target.value; render();
-  });
   on(document.getElementById("setStyle"), "change", function(e){
     state.settings.style = e.target.value; saveState(); toast(s().saved);
   });
@@ -2784,19 +2777,52 @@ function downloadApp(){
 }
 
 /* ---------------- Voice helpers ---------------- */
-function speechLang(){ return state.settings.language === "tamil" ? "ta-IN" : "en-IN"; }
+/* Recognition: en-IN understands Tanglish (Tamil in English letters)
+   and Indian English far better than ta-IN, which mangles Tanglish.
+   TTS language follows the reply text itself (Tamil script -> ta-IN). */
+function speechLang(){ return "en-IN"; }
+function ttsLangFor(text){
+  return /[\u0B80-\u0BFF]/.test(String(text || "")) ? "ta-IN" : "en-IN";
+}
 function RecognitionCtor(){ return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
 var speakToken=0;
+if ("speechSynthesis" in window) {
+  try { window.speechSynthesis.getVoices(); } catch (err) {}
+  try { window.speechSynthesis.onvoiceschanged = function(){}; } catch (err) {}
+}
 function stopSpeaking(){
   speakToken++;
   if ("speechSynthesis" in window) { try { window.speechSynthesis.cancel(); } catch (err) {} }
 }
+/* Quanta's voice is a boy/male voice: strongly prefer male voices and
+   avoid female ones. Android/Chrome voice names are inconsistent, so
+   score by name heuristics within the right language first. */
+var MALE_VOICE_RE = /\bmale\b|david|daniel|ravi|arun|kumar|raj|amit|rohit|vikram|anil|sunil|manoj|karthik|vijay|ajay|sanjay|deepak|rahul|george|james|john|michael|christopher|eric|brian|kevin|mark|paul|steve|alex(?!a)|fred|thomas|arthur|ryan|matthew|andrew|joshua|adam|samuel|benjamin|henry|charles|william|richard|joseph|donald|ronald|kenneth|anthony|jason|jeffrey|gary|nicholas|stephen|larry|justin|scott|frank|brandon|gregory|patrick|jack|dennis|jerry|tyler|aaron|nathan|kyle|noah|ethan|jeremy|walter|keith|roger|terry|austin|sean|gerald|carl|harold|jordan|bryan|billy|bruce|albert|gabriel|logan|alan|juan|wayne|ralph|roy|eugene|randy|vincent|russell|elijah|louis|bobby|johnny|philip|hemant|prabhat|valluvar|kural|sekar|murugan|ganesh|suresh|ramesh|mahesh|dinesh|naresh|rakesh|mukesh|yogesh|lokesh|umesh|giridhar|balaji|venkat|srinivas|krishna|shankar|mohan|gopal|hari|ravishankar/i;
+var FEMALE_VOICE_RE = /\bfemale\b|zira|samantha|karen|moira|fiona|veena|lekha|priya|ananya|kavya|divya|meera|lakshmi|saraswathi|deepika|pooja|neha|shreya|aishwarya|sneha|anjali|kajal|isha|ria|tara|nisha|rekha|sunita|geeta|seema|hema|jaya|maya|rani|vani|kanya|amala|nila|tamil.*female|google.*female|microsoft (zira|aria|jenny|michelle|ana|emma|ava|sophia|isabella|mia|amelia|harper|evelyn|abigail|ella|scarlett|grace|chloe|victoria|riley|aria|lily|aubrey|zoey|penelope|hannah|nora|camila)|siri.*female|female/i;
+function voiceScore(v, want, base){
+  var name = String(v.name || ""), lang = String(v.lang || "").toLowerCase();
+  var score = 0;
+  if (lang === want) score += 40;
+  else if (lang.indexOf(base) === 0) score += 25;
+  else return -1000; /* wrong language entirely */
+  if (/india|indian/i.test(name) || lang === "en-in" || lang === "ta-in") score += 10;
+  if (MALE_VOICE_RE.test(name)) score += 60;          /* boy/male voice */
+  if (FEMALE_VOICE_RE.test(name)) score -= 80;        /* avoid girl/female */
+  if (/google/i.test(name)) score += 3;
+  if (v.default) score += 1;
+  return score;
+}
 function pickVoice(lang){
   var voices=(window.speechSynthesis.getVoices&&window.speechSynthesis.getVoices())||[];
+  if (!voices.length) return null;
   var want=lang.toLowerCase(), base=want.slice(0,2);
-  return voices.filter(function(v){return v.lang&&v.lang.toLowerCase()===want;})[0] ||
-    voices.filter(function(v){return v.lang&&v.lang.toLowerCase().indexOf(base)===0&&/india|indian/i.test(v.name||"");})[0] ||
-    voices.filter(function(v){return v.lang&&v.lang.toLowerCase().indexOf(base)===0;})[0] || null;
+  var ranked = voices.map(function(v){ return { v:v, s:voiceScore(v, want, base) }; })
+    .filter(function(x){ return x.s > -1000; })
+    .sort(function(a,b){ return b.s - a.s; });
+  if (ranked.length) return ranked[0].v;
+  /* No voice in this language: fall back to any male-sounding voice. */
+  var male = voices.filter(function(v){ return MALE_VOICE_RE.test(v.name||"") && !FEMALE_VOICE_RE.test(v.name||""); })[0];
+  return male || voices[0] || null;
 }
 function speak(text, onDone){
   var myToken=++speakToken;
@@ -2812,14 +2838,14 @@ function speak(text, onDone){
     /* Sentence chunks start faster and end reliably on mobile. */
     var chunks=clean.match(/[^.!?।]+[.!?।]?/g)||[clean];
     chunks=chunks.map(function(c){return c.trim();}).filter(Boolean);
-    var lang=speechLang(), voice=pickVoice(lang), idx=0, finished=false;
+    var lang=ttsLangFor(clean), voice=pickVoice(lang), idx=0, finished=false;
     function finish(){ if(!finished&&myToken===speakToken){ finished=true; if(onDone) onDone(); } }
     function next(){
       if(myToken!==speakToken) return; /* interrupted / call ended */
       if(idx>=chunks.length){ finish(); return; }
       var chunk=chunks[idx++];
       var u=new SpeechSynthesisUtterance(chunk);
-      u.lang=lang; u.rate=1.02; u.pitch=1;
+      u.lang=lang; u.rate=1.0; u.pitch=0.9; /* boy voice: slightly lower pitch */
       if(voice) u.voice=voice;
       var advanced=false;
       function advance(){ if(!advanced){ advanced=true; next(); } }
@@ -2836,12 +2862,25 @@ function dictate(input){
   if (!Ctor) { toast(s().callUnsupported); return; }
   if (state.dictating) return;
   var rec = new Ctor();
-  rec.lang = speechLang(); rec.interimResults = false;
+  rec.lang = speechLang(); /* en-IN: best for Tanglish + Indian English */
+  rec.interimResults = true;
+  rec.continuous = false;
+  try { rec.maxAlternatives = 1; } catch (err) {}
   state.dictating = true; render();
   var freshInput = document.getElementById("composerInput");
+  var baseValue = freshInput ? freshInput.value : "";
+  var finalSoFar = "";
   rec.onresult = function(e){
-    var text = e.results[0][0].transcript;
-    if (freshInput) { freshInput.value = (freshInput.value ? freshInput.value + " " : "") + text; freshInput.focus(); }
+    var interim = "";
+    for (var i = e.resultIndex || 0; i < e.results.length; i++) {
+      var txt = e.results[i][0].transcript || "";
+      if (e.results[i].isFinal) finalSoFar += txt; else interim += txt;
+    }
+    if (freshInput) {
+      var spoken = (finalSoFar + interim).trim();
+      freshInput.value = baseValue ? (spoken ? baseValue.replace(/\s+$/, "") + " " + spoken : baseValue) : spoken;
+      freshInput.focus();
+    }
   };
   rec.onerror = function(){ state.dictating = false; render(); };
   rec.onend = function(){ if (state.dictating) { state.dictating = false; render();
@@ -2975,15 +3014,29 @@ function startListening(){
   rec.interimResults = true;   /* live transcript while he speaks */
   rec.continuous = false;      /* one turn, then we restart cleanly */
   try { rec.maxAlternatives = 1; } catch (err) {}
+  var finalSoFar = "", sentFinal = false;
   rec.onresult = function(e){
-    if (!call || !call.alive || call.rec !== rec) return;
-    var interim = "", finalText = "";
+    if (!call || !call.alive || call.rec !== rec || sentFinal) return;
+    var interim = "";
     for (var i = e.resultIndex || 0; i < e.results.length; i++) {
       var txt = e.results[i][0].transcript || "";
-      if (e.results[i].isFinal) finalText += txt; else interim += txt;
+      if (e.results[i].isFinal) finalSoFar += txt; else interim += txt;
     }
-    if (interim.trim()) { call.line = "“" + interim.trim() + "…”"; updateCallUI(); }
-    if (finalText.trim()) { call.errors = 0; handleCallSpeech(finalText.trim()); }
+    var heard = (finalSoFar + interim).trim();
+    if (heard) { call.line = "“" + heard + "…”"; updateCallUI(); }
+    /* Send the COMPLETE final transcript once — never a partial chunk,
+       never twice. A short settle delay lets trailing final results
+       for the same utterance arrive before we send. */
+    if (finalSoFar.trim()) {
+      if (rec.__settle) clearTimeout(rec.__settle);
+      rec.__settle = setTimeout(function(){
+        if (sentFinal || !call || !call.alive || call.rec !== rec) return;
+        var text = finalSoFar.trim();
+        if (!text) return;
+        sentFinal = true; call.errors = 0;
+        handleCallSpeech(text);
+      }, 350);
+    }
   };
   rec.onerror = function(e){
     if (!call || !call.alive || call.rec !== rec) return;
@@ -3014,7 +3067,10 @@ function startListening(){
   }
 }
 function handleCallSpeech(text){
-  if (!call || !call.alive) return;
+  text = String(text || "").trim();
+  if (!call || !call.alive || !text) return;
+  if (call.phase === "thinking" && call.lastSent === text) return; /* duplicate */
+  call.lastSent = text;
   if (call.phase === "speaking") stopSpeaking();  /* typed barge-in */
   stopListening();
   var myTurn = ++call.turn;

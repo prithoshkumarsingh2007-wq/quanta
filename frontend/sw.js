@@ -1,6 +1,6 @@
 /* Quanta service worker — app shell only.
    Never caches API, Gemini, or Google auth traffic. */
-var CACHE = "quanta-shell-v2";
+var CACHE = "quanta-shell-v3";
 var SHELL = [
   "./",
   "./index.html",
