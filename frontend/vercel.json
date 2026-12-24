@@ -1,1 +1,1 @@
-{"cleanUrls":true,"rewrites":[{"destination":"/index.html","source":"/(.*)"}]}
+{"cleanUrls":true,"rewrites":[{"destination":"/index.html","source":"/((?!manifest\\.webmanifest|sw\\.js|icons/|\\.well-known/).*)"}]}
