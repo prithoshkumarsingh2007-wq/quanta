@@ -383,6 +383,18 @@
     padding:11px 14px; font-size:13.5px; font-weight:600; line-height:1.5; margin-bottom:14px; }
   .auth-error.show{ display:block; }
   .auth-note{ margin:16px 0 0; font-size:12.5px; color:var(--dim); line-height:1.6; }
+  /* ---------- Install app prompt ---------- */
+  .install-wrap{ margin-top:14px; text-align:left; }
+  .install-btn{ width:100%; justify-content:center; padding:13px 18px; border-radius:14px; font-size:15px;
+    border:0; background:var(--grad); color:#fff; display:inline-flex; gap:9px; align-items:center;
+    font-weight:800; box-shadow:var(--shadow); cursor:pointer; }
+  .install-btn:active{ transform:scale(.99); }
+  .install-steps{ margin-top:10px; background:var(--surface2); border:1px solid var(--border);
+    border-radius:14px; padding:12px 14px; }
+  .install-steps[hidden]{ display:none; }
+  .install-steps ol{ margin:0; padding-left:20px; line-height:1.7; font-size:13.5px; color:var(--ink); }
+  .drawer-account .install-wrap{ margin:0 0 10px; }
+  .drawer-account .install-btn{ padding:11px 14px; font-size:14.5px; }
   .drawer-account{ border-top:1px solid var(--border); padding-top:11px; margin-top:2px; }
   .drawer-account .who{ font-size:13.5px; font-weight:700; line-height:1.45; padding:0 4px 8px; word-break:break-word; }
   .drawer-account .who span{ display:block; font-size:12px; color:var(--dim); font-weight:600; }
@@ -765,6 +777,10 @@ tanglish: {
   authErrWrong:"Email/username illa password sari illa. Marupadiyum check pannunga.",
   authErrNoAccount:"Indha ID-la account illa. Mudhala Create account pannunga.",
   authChecking:"Check pannitu irukken…", logout:"Log out", signedInAs:"Login aayirukkinga",
+  installApp:"📱 Quanta app install pannu",
+  installHint:"Quanta-va phone-la app maari home screen-la vechukkalam — ovvoru thadavayum browser open panna thevai illa.",
+  installSteps:["Indha page-a Chrome-la open panni, konja seconds wait pannunga.","Mela right corner-la irukkura ⋮ menu-va tap pannunga.","'Install app' illa 'Add to Home screen' select pannunga. Andha option varalana, page-a oru thadava refresh panni konja neram wait panni marupadiyum paarunga."],
+  installDone:"Quanta app install aayiduchu 🎉 Home screen-la irundhu open pannunga.",
   authWelcomeBack:function(n){ return "Vanakkam, " + n + "! Login aayiduchu 🎉"; },
   authCreated:function(n){ return "Account create aayiduchu, " + n + "! 🎉 Unga pazhaya chats ellame indha account-kulla vandhuruchu."; },
   untitled:"Pudhu arattai"
@@ -843,6 +859,10 @@ english: {
   authErrWrong:"That email/username or password isn't right. Please check and try again.",
   authErrNoAccount:"No account with this ID yet. Please create an account first.",
   authChecking:"Checking…", logout:"Log out", signedInAs:"Signed in as",
+  installApp:"📱 Install the Quanta app",
+  installHint:"Keep Quanta on your home screen like a real app — no need to open the browser every time.",
+  installSteps:["Open this page in Chrome and wait a few seconds.","Tap the ⋮ menu in the top-right corner.","Choose 'Install app' or 'Add to Home screen'. If you don't see it, refresh the page once, wait a few seconds, and check again."],
+  installDone:"Quanta app installed 🎉 Open it from your home screen.",
   authWelcomeBack:function(n){ return "Welcome, " + n + "! You're logged in 🎉"; },
   authCreated:function(n){ return "Account created, " + n + "! 🎉 Your existing chats have moved into this account."; },
   untitled:"New chat"
@@ -921,6 +941,10 @@ tamil: {
   authErrWrong:"Email/username அல்லது password சரியில்லை. மீண்டும் check செய்யுங்கள்.",
   authErrNoAccount:"இந்த ID-இல் account இல்லை. முதலில் Create account செய்யுங்கள்.",
   authChecking:"Check செய்து கொண்டிருக்கிறேன்…", logout:"Log out", signedInAs:"Login ஆகியிருக்கிறீர்கள்",
+  installApp:"📱 Quanta app install செய்",
+  installHint:"Quanta-வை phone-இல் app போல home screen-இல் வைத்துக்கொள்ளலாம் — ஒவ்வொரு முறையும் browser திறக்க வேண்டியதில்லை.",
+  installSteps:["இந்த page-ஐ Chrome-இல் திறந்து, சில seconds காத்திருங்கள்.","மேலே right corner-இல் உள்ள ⋮ menu-வை tap செய்யுங்கள்.","'Install app' அல்லது 'Add to Home screen' select செய்யுங்கள். அந்த option வரவில்லை என்றால், page-ஐ ஒரு முறை refresh செய்து சிறிது நேரம் காத்திருந்து மீண்டும் பாருங்கள்."],
+  installDone:"Quanta app install ஆயிடுச்சு 🎉 Home screen-இல் இருந்து திறங்கள்.",
   authWelcomeBack:function(n){ return "வணக்கம், " + n + "! Login ஆயிடுச்சு 🎉"; },
   authCreated:function(n){ return "Account create ஆயிடுச்சு, " + n + "! 🎉 உங்கள் பழைய அரட்டைகள் எல்லாம் இந்த account-க்குள் வந்துவிட்டது."; },
   untitled:"புதிய அரட்டை"
@@ -1837,6 +1861,7 @@ function drawerHTML(){
       '<nav class="drawer-nav" aria-label="Main">' + nav + '</nav>' +
       (currentAccount ? '<div class="drawer-account"><div class="who">' + esc(st.signedInAs) +
         '<span>' + esc(currentAccount.name || currentAccount.identifier) + ' · ' + esc(currentAccount.identifier) + '</span></div>' +
+        installHTML("drawer") +
         '<button type="button" class="logout-btn" data-logout>' + esc(st.logout) + '</button></div>' : '') +
     '</aside>';
 }
@@ -1927,6 +1952,68 @@ function mascotHTML(cls){
   '</svg></span>';
 }
 
+/* ---------------- Install app (PWA prompt) ----------------
+   Chrome install criteria mudinja beforeinstallprompt varum;
+   adha capture panni namma button-la irundhu kaatuvom.
+   Event varalana (already installed / unsupported / criteria
+   pending), button tap panna simple steps kaatum.
+   App-la irundhu open panna (standalone) button theriyaadhu. */
+var deferredInstallPrompt = null, quantaInstalled = false;
+function isStandaloneApp(){
+  try {
+    return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      window.navigator.standalone === true;
+  } catch (err) { return false; }
+}
+window.addEventListener("beforeinstallprompt", function(e){
+  e.preventDefault();
+  deferredInstallPrompt = e;
+});
+window.addEventListener("appinstalled", function(){
+  quantaInstalled = true;
+  deferredInstallPrompt = null;
+  all(".install-wrap").forEach(function(el){ el.style.display = "none"; });
+  toast(s().installDone);
+});
+function installHTML(context){
+  if (quantaInstalled || isStandaloneApp()) return "";
+  var st = s();
+  return '<div class="install-wrap">' +
+    '<button type="button" class="install-btn" data-install-app="' + context + '" aria-expanded="false">' +
+      esc(st.installApp) + '</button>' +
+    '<div class="install-steps" data-install-steps="' + context + '" hidden><ol>' +
+      st.installSteps.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join("") +
+    '</ol></div></div>';
+}
+function bindInstallButtons(){
+  all("[data-install-app]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var context = b.getAttribute("data-install-app");
+      if (deferredInstallPrompt) {
+        var promptEvent = deferredInstallPrompt;
+        deferredInstallPrompt = null; /* oru prompt oru thadava dhaan use panna mudiyum */
+        promptEvent.prompt();
+        if (promptEvent.userChoice && promptEvent.userChoice.then) {
+          promptEvent.userChoice.then(function(choice){
+            if (choice && choice.outcome === "accepted") {
+              quantaInstalled = true;
+              all(".install-wrap").forEach(function(el){ el.style.display = "none"; });
+            }
+          }).catch(function(){});
+        }
+        return;
+      }
+      /* Prompt innum varala — steps kaatu/marai (render pannaama,
+         login form / settings-la type pannadhu azhiyaama iruka). */
+      var steps = document.querySelector('[data-install-steps="' + context + '"]');
+      if (steps) {
+        steps.hidden = !steps.hidden;
+        b.setAttribute("aria-expanded", String(!steps.hidden));
+      }
+    });
+  });
+}
+
 /* ---------------- Login screen ---------------- */
 function loginHTML(){
   var st = s(), isCreate = authMode === "create";
@@ -1955,6 +2042,7 @@ function loginHTML(){
     '<div class="auth-or">OR</div>' +
     '<button type="button" class="google-btn" id="googleBtn"><span class="google-g" aria-hidden="true">G</span>' + esc(st.googleBtn) + '</button>' +
     '<div id="googleBtnSlot" style="display:flex;justify-content:center;margin-top:10px"></div>' +
+    installHTML("login") +
     '<p class="auth-note">' + esc(st.authNote) + '</p>' +
   '</div></div>';
 }
@@ -2002,6 +2090,7 @@ function bindAuth(){
     });
   });
   on(document.getElementById("googleBtn"), "click", startGoogleSignIn);
+  bindInstallButtons();
 }
 function startGoogleSignIn(){
   var clientId = (window.QUANTA_GOOGLE_CLIENT_ID || "").trim();
@@ -2334,6 +2423,8 @@ function settingsHTML(){
     (currentAccount ? '<div class="card"><h3>' + esc(st.signedInAs) + '</h3>' +
       '<p class="hint">' + esc(currentAccount.name || currentAccount.identifier) + ' · ' + esc(currentAccount.identifier) + '</p>' +
       '<button type="button" class="logout-btn" data-logout style="width:auto;padding:11px 22px">' + esc(st.logout) + '</button></div>' : '') +
+    (installHTML("settings") ? '<div class="card"><h3>' + esc(st.installApp) + '</h3>' +
+      '<p class="hint">' + esc(st.installHint) + '</p>' + installHTML("settings") + '</div>' : '') +
     '<div class="card"><h3>' + esc(st.settingsTitle) + '</h3><p class="hint">' + esc(st.settingsSub) + '</p>' +
       '<div class="row">' +
         '<div class="field"><label for="setAssistant">' + esc(st.assistantName) + '</label><input id="setAssistant" value="' + esc(set.assistantName) + '" autocomplete="off" /></div>' +
@@ -2366,6 +2457,7 @@ function on(el, ev, fn){ if (el) el.addEventListener(ev, fn); }
 function all(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); }
 
 function bindCommon(){
+  bindInstallButtons();
   all("[data-view]").forEach(function(b){
     b.addEventListener("click", function(){ navigateTo(b.getAttribute("data-view")); });
   });
