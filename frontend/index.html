@@ -333,6 +333,56 @@
     .mascot-stage,.qbuddy-stage{ animation:none !important; transition:none !important; }
   }
 
+
+  /* ---------- Login ---------- */
+  .login-screen{ position:fixed; inset:0; z-index:70; overflow-y:auto; display:grid; place-items:center;
+    padding:22px 16px calc(22px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    background:radial-gradient(720px 460px at 50% -8%, rgb(192 38 211 / .38), transparent 65%),
+      radial-gradient(560px 420px at 88% 108%, rgb(56 214 245 / .25), transparent 65%),
+      linear-gradient(170deg,#170f38 0%,#2e1065 52%,#581c87 100%); }
+  .login-card{ width:min(430px,100%); background:var(--surface); color:var(--ink); border-radius:26px;
+    padding:26px 24px 22px; box-shadow:0 30px 70px -22px rgb(0 0 0 / .65); text-align:center; }
+  .login-buddy{ display:flex; justify-content:center; margin:-4px 0 2px; }
+  .qbuddy-login{ width:148px; filter:drop-shadow(0 16px 26px rgb(109 40 217 / .4)); }
+  .login-card h1{ margin:2px 0 4px; font-size:30px; letter-spacing:-.02em;
+    background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .login-card .login-sub{ margin:0 0 16px; color:var(--dim); font-size:14px; line-height:1.55; }
+  .login-card .langseg{ justify-content:center; margin:0 auto 16px; width:fit-content; }
+  .auth-tabs{ display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--surface2);
+    border:1px solid var(--border); border-radius:14px; padding:4px; margin-bottom:16px; }
+  .auth-tabs button{ border:0; background:transparent; border-radius:11px; padding:10px 8px;
+    font-weight:800; font-size:14.5px; color:var(--dim); }
+  .auth-tabs button[aria-selected="true"]{ background:var(--grad); color:#fff; box-shadow:var(--shadow); }
+  .login-card form{ text-align:left; }
+  .pw-wrap{ position:relative; }
+  .pw-wrap input{ padding-right:76px !important; }
+  .pw-toggle{ position:absolute; right:6px; top:50%; transform:translateY(-50%); border:0;
+    background:var(--surface2); color:var(--accent); font-weight:800; font-size:12.5px;
+    border-radius:9px; padding:7px 11px; min-height:34px; }
+  .auth-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:2px 0 14px; }
+  .remember{ display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:600; color:var(--dim); cursor:pointer; }
+  .remember input{ width:19px; height:19px; min-height:19px; accent-color:#7c3aed; }
+  .auth-submit{ width:100%; justify-content:center; padding:14px 20px; font-size:15.5px; border-radius:14px; }
+  .auth-submit:disabled{ opacity:.6; cursor:wait; }
+  .auth-or{ display:flex; align-items:center; gap:12px; color:var(--dim); font-size:12.5px; font-weight:700; margin:16px 0 12px; }
+  .auth-or::before,.auth-or::after{ content:""; flex:1; height:1px; background:var(--border); }
+  .google-btn{ width:100%; justify-content:center; padding:13px 18px; border-radius:14px; font-size:15px;
+    background:var(--surface); color:var(--ink); border:1.5px solid var(--border); display:inline-flex; gap:11px; align-items:center; font-weight:700; }
+  .google-btn:hover{ border-color:var(--accent); }
+  .google-g{ font-weight:900; font-size:19px; line-height:1;
+    background:linear-gradient(90deg,#4285f4,#ea4335,#fbbc05,#34a853);
+    -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .auth-error{ display:none; text-align:left; background:#fee2e2; color:#b91c1c; border-radius:12px;
+    padding:11px 14px; font-size:13.5px; font-weight:600; line-height:1.5; margin-bottom:14px; }
+  .auth-error.show{ display:block; }
+  .auth-note{ margin:16px 0 0; font-size:12.5px; color:var(--dim); line-height:1.6; }
+  .drawer-account{ border-top:1px solid var(--border); padding-top:11px; margin-top:2px; }
+  .drawer-account .who{ font-size:13.5px; font-weight:700; line-height:1.45; padding:0 4px 8px; word-break:break-word; }
+  .drawer-account .who span{ display:block; font-size:12px; color:var(--dim); font-weight:600; }
+  .logout-btn{ width:100%; border:1.5px solid var(--border); background:var(--surface2); color:var(--danger);
+    border-radius:12px; padding:11px 14px; font-weight:800; font-size:14.5px; }
+  @media (max-width:860px){ .qbuddy-login{ width:124px; } .login-card{ padding:22px 18px 18px; } }
+
   /* ---------- Cards & forms ---------- */
   .card{
     background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
@@ -586,6 +636,9 @@
      Example: https://quanta-api.onrender.com
      Backend reach aagala-na, app local basic replies kudukum. */
   window.QUANTA_API_BASE = "https://quanta-api-jm7z.onrender.com";
+  /* Google Sign-In: paste your OAuth Web Client ID here to enable it.
+     Empty = button shows "setup pending" (never a fake login). */
+  window.QUANTA_GOOGLE_CLIENT_ID = "";
 </script>
 </head>
 <body>
@@ -660,7 +713,7 @@ tanglish: {
   memoryTitle:"Nyabagam", memorySub:"Quanta nyabagam vechuka vendiyadhu",
   memPh:"Nyabagam vechuka vendiyadhu ezhudhunga… (eg: Enakku morning tea pudikum)",
   addMemory:"Nyabagam vei", memEmpty:"Innum nyabagam illa. Ungala pathi edhavadhu sonna, Quanta nyabagam vechukum.",
-  memStarters:["En peru Prithosh","Enakku Tanglish-la pesa pudikum","Naan daily morning seekiram ezhundhiruven"],
+  memStarters:function(n){ return ["En peru " + (n || "…"),"Enakku Tanglish-la pesa pudikum","Naan daily morning seekiram ezhundhiruven"]; },
   settingsTitle:"Amaippugal", settingsSub:"Quanta unga style-ku maathunga",
   assistantName:"Assistant peru", userName:"Unga peru",
   language:"Mozhi", languageHint:"Select panra mozhi full app-layum, assistant reply-layum varum.",
@@ -670,7 +723,7 @@ tanglish: {
   apiKeyPh:"Gemini API key inga paste pannunga", apiModel:"Model",
   setupTitle:"Real AI replies venum-na free Gemini key set pannunga ✨",
   setupStep1:"Indha link open pannunga (pudhu tab-la open aagum):", setupStep2:"Anga unga free key-a copy pannunga.", setupStep3:"Inga keezha paste panni Save pannunga. Avlodhaan!",
-  setupSave:"Save pannu", setupDismiss:"Ippo vendam", setupDone:"Super Prithosh! 🎉 Gemini key save aayiduchu, ippo naan real AI maari neenga pesuradhukku correct-a reply pannuven. Edhavadhu kelunga!", setupEmpty:"Key paste pannunga Prithosh, apram Save pannunga.",
+  setupSave:"Save pannu", setupDismiss:"Ippo vendam", setupDone:function(n){ return "Super" + (n ? " " + n : "") + "! 🎉 Gemini key save aayiduchu, ippo naan real AI maari neenga pesuradhukku correct-a reply pannuven. Edhavadhu kelunga!"; }, setupEmpty:function(n){ return "Key paste pannunga" + (n ? " " + n : "") + ", apram Save pannunga."; },
   deployTitle:"Google free domain-la deploy pannunga",
   deploySteps:["Firebase Console-la unga Google account-la sign-in pannunga.","Pudhu project create panni, Hosting enable pannunga.","Indha page-a <code>index.html</code> file-a download pannunga (keezha button).","Hosting-la andha file-a upload/deploy pannunga.","Unga link <code>unga-peru.web.app</code> maari free-a kidaikum — Google-la direct-a open aagum."],
   downloadApp:"index.html download pannu",
@@ -680,7 +733,7 @@ tanglish: {
   deployHint:"Chat-la 'website create panni deploy pannu' nu sonna, Quanta site ready panni Deploy button kaatum. PIN unga browser-la save aagum.",
   deployReady:"Site ready! Keezha irukkura Deploy button-a click pannunga, naan live link tharen. 🚀",
   deployDone:function(u,r){ return "Deploy aayiduchu! 🎉\n\n🌐 Live link: " + u + "\n📦 GitHub repo: " + r + "\n\nLink open aaga konja seconds aagalam."; },
-  deployNotConfigured:"Deploy setup innum mudiyala Prithosh — backend-la tokens (GitHub, Vercel) + PIN set panna dhaan naan direct-a deploy panna mudiyum. Setup mudinja udane indha button work aagum.",
+  deployNotConfigured:function(n){ return "Deploy setup innum mudiyala" + (n ? " " + n : "") + " — backend-la tokens (GitHub, Vercel) + PIN set panna dhaan naan direct-a deploy panna mudiyum. Setup mudinja udane indha button work aagum."; },
   deployWrongPin:"PIN sari illa. Settings-la correct deploy PIN podunga, marupadiyum try pannunga.",
   deployFailed:function(m){ return "Deploy panna mudiyala: " + m + "\nMarupadiyum try pannunga."; },
   sessionNote:"Chats, ilakkugal, yosanaigal, notes, nyabagam, mozhi ellame indha browser-la save aagum (localStorage). Refresh pannalum, marupadiyum open pannalum irukum. Gemini key-um indha browser-laye save aagum.",
@@ -694,6 +747,19 @@ tanglish: {
   typeInCall:"Mic illa-na inga type pannunga…", typeSend:"Anupu",
   callWith:function(a){ return a + " kooda voice call"; },
   railTip:"Mela mozhi maathina, full interface-um andha mozhikku maaridum.",
+  authWelcome:"Quanta-ku varuga!", authSub:"Unga personal chats paaka, mudhala login pannunga. Unga ID-la login panna mattum dhaan unga chats theriyum.",
+  signIn:"Sign in", createAccount:"Create account", authName:"Unga peru", authNamePh:"Unga peru podunga",
+  authId:"Email illa username", authIdPh:"Email / username podunga", authPw:"Password", authPwPh:"Password podunga",
+  authPwNewPh:"Pudhu password (6+ letters)", showPw:"Kaatu", hidePw:"Marai", rememberMe:"Enna nyabagam vei",
+  googleBtn:"Google-la sign in pannu", googlePending:"Google sign-in setup innum mudiyala. Ippo account create panni / sign in panni use pannunga — Google option seekiram varum.",
+  authNote:"🔒 Account indha phone/browser-laye save aagum (server sync innum illa). Password safe-a hash panni dhaan save aagum. Vera yaaravadhu indha link open panna, avanga account-la unga chats theriyaadhu.",
+  authErrFill:"Ellame fill pannunga.", authErrPwShort:"Password konjam perusa podunga — kammi-na 6 letters.",
+  authErrExists:"Indha email/username-la already account irukku. Sign in pannunga.",
+  authErrWrong:"Email/username illa password sari illa. Marupadiyum check pannunga.",
+  authErrNoAccount:"Indha ID-la account illa. Mudhala Create account pannunga.",
+  authChecking:"Check pannitu irukken…", logout:"Log out", signedInAs:"Login aayirukkinga",
+  authWelcomeBack:function(n){ return "Vanakkam, " + n + "! Login aayiduchu 🎉"; },
+  authCreated:function(n){ return "Account create aayiduchu, " + n + "! 🎉 Unga pazhaya chats ellame indha account-kulla vandhuruchu."; },
   untitled:"Pudhu arattai"
 },
 english: {
@@ -725,7 +791,7 @@ english: {
   memoryTitle:"Memory", memorySub:"Things Quanta should remember",
   memPh:"Write something to remember… (e.g. I like tea in the morning)",
   addMemory:"Remember this", memEmpty:"No memories yet. Tell Quanta something about you and it will remember.",
-  memStarters:["My name is Prithosh","I like speaking Tanglish","I wake up early every morning"],
+  memStarters:function(n){ return ["My name is " + (n || "…"),"I like speaking Tanglish","I wake up early every morning"]; },
   settingsTitle:"Settings", settingsSub:"Make Quanta yours",
   assistantName:"Assistant name", userName:"Your name",
   language:"Language", languageHint:"The language you pick is used across the whole app and in the assistant's replies.",
@@ -735,7 +801,7 @@ english: {
   apiKeyPh:"Paste your Gemini API key here", apiModel:"Model",
   setupTitle:"For real AI replies, set up a free Gemini key ✨",
   setupStep1:"Open this link (opens in a new tab):", setupStep2:"Copy your free key there.", setupStep3:"Paste it below and tap Save. That's it!",
-  setupSave:"Save", setupDismiss:"Not now", setupDone:"Great, Prithosh! 🎉 Your Gemini key is saved — now I'll reply like a real AI to whatever you say. Ask me anything!", setupEmpty:"Paste your key first, then tap Save.",
+  setupSave:"Save", setupDismiss:"Not now", setupDone:function(n){ return "Great" + (n ? ", " + n : "") + "! 🎉 Your Gemini key is saved — now I'll reply like a real AI to whatever you say. Ask me anything!"; }, setupEmpty:function(){ return "Paste your key first, then tap Save."; },
   deployTitle:"Deploy on a free Google domain",
   deploySteps:["Sign in to the Firebase Console with your Google account.","Create a new project and enable Hosting.","Download this page as an <code>index.html</code> file (button below).","Upload / deploy that file in Hosting.","You get a free link like <code>your-name.web.app</code> that opens directly in Google."],
   downloadApp:"Download index.html",
@@ -745,7 +811,7 @@ english: {
   deployHint:"Ask in chat to create and deploy a website — Quanta prepares the site and shows a Deploy button. Your PIN is saved in this browser.",
   deployReady:"Your site is ready! Tap the Deploy button below and I'll give you the live link. 🚀",
   deployDone:function(u,r){ return "Deployed! 🎉\n\n🌐 Live link: " + u + "\n📦 GitHub repo: " + r + "\n\nThe link may take a few seconds to go live."; },
-  deployNotConfigured:"Deploy setup isn't finished yet — the backend needs its GitHub/Vercel tokens and PIN set before I can deploy directly. This button will work once that's done.",
+  deployNotConfigured:function(){ return "Deploy setup isn't finished yet — the backend needs its GitHub/Vercel tokens and PIN set before I can deploy directly. This button will work once that's done."; },
   deployWrongPin:"That PIN isn't right. Put the correct deploy PIN in Settings and try again.",
   deployFailed:function(m){ return "Couldn't deploy: " + m + "\nPlease try again."; },
   sessionNote:"Chats, goals, ideas, notes, memory and your language are saved in this browser (localStorage), so they are still here after a refresh. Your Gemini key is saved in this browser too.",
@@ -759,6 +825,19 @@ english: {
   typeInCall:"No mic? Type here…", typeSend:"Send",
   callWith:function(a){ return "Voice call with " + a; },
   railTip:"Switch the language above and the whole interface follows.",
+  authWelcome:"Welcome to Quanta!", authSub:"Log in first to see your personal chats. Your chats are visible only when you log in with your ID.",
+  signIn:"Sign in", createAccount:"Create account", authName:"Your name", authNamePh:"Enter your name",
+  authId:"Email or username", authIdPh:"Enter email / username", authPw:"Password", authPwPh:"Enter your password",
+  authPwNewPh:"New password (6+ characters)", showPw:"Show", hidePw:"Hide", rememberMe:"Remember me",
+  googleBtn:"Sign in with Google", googlePending:"Google sign-in setup isn't finished yet. Please create an account / sign in for now — the Google option is coming soon.",
+  authNote:"🔒 Accounts are saved on this device/browser (no server sync yet). Passwords are stored only as a secure hash. If someone else opens this link, they can't see your chats from their account.",
+  authErrFill:"Please fill in everything.", authErrPwShort:"Use a slightly longer password — at least 6 characters.",
+  authErrExists:"An account with this email/username already exists. Please sign in.",
+  authErrWrong:"That email/username or password isn't right. Please check and try again.",
+  authErrNoAccount:"No account with this ID yet. Please create an account first.",
+  authChecking:"Checking…", logout:"Log out", signedInAs:"Signed in as",
+  authWelcomeBack:function(n){ return "Welcome, " + n + "! You're logged in 🎉"; },
+  authCreated:function(n){ return "Account created, " + n + "! 🎉 Your existing chats have moved into this account."; },
   untitled:"New chat"
 },
 tamil: {
@@ -790,7 +869,7 @@ tamil: {
   memoryTitle:"நினைவு", memorySub:"Quanta நினைவில் வைக்க வேண்டியவை",
   memPh:"நினைவில் வைக்க வேண்டியதை எழுதுங்கள்… (எ.கா: எனக்கு காலையில் தேநீர் பிடிக்கும்)",
   addMemory:"நினைவில் வை", memEmpty:"இன்னும் நினைவுகள் இல்லை. உங்களைப் பற்றி சொன்னால் Quanta நினைவில் வைக்கும்.",
-  memStarters:["என் பெயர் Prithosh","எனக்கு Tanglish-இல் பேச பிடிக்கும்","நான் தினமும் காலையில் சீக்கிரம் எழுவேன்"],
+  memStarters:function(n){ return ["என் பெயர் " + (n || "…"),"எனக்கு Tanglish-இல் பேச பிடிக்கும்","நான் தினமும் காலையில் சீக்கிரம் எழுவேன்"]; },
   settingsTitle:"அமைப்புகள்", settingsSub:"Quanta-வை உங்கள் பாணிக்கு மாற்றுங்கள்",
   assistantName:"உதவியாளர் பெயர்", userName:"உங்கள் பெயர்",
   language:"மொழி", languageHint:"தேர்ந்தெடுக்கும் மொழி முழு செயலியிலும், உதவியாளரின் பதில்களிலும் வரும்.",
@@ -800,7 +879,7 @@ tamil: {
   apiKeyPh:"Gemini API key-ஐ இங்கே ஒட்டுங்கள்", apiModel:"மாடல்",
   setupTitle:"உண்மையான AI பதில்களுக்கு இலவச Gemini key set செய்யுங்கள் ✨",
   setupStep1:"இந்த link-ஐ திறங்கள் (புதிய tab-இல் திறக்கும்):", setupStep2:"அங்கே உங்கள் இலவச key-ஐ copy செய்யுங்கள்.", setupStep3:"கீழே paste செய்து Save அழுத்துங்கள். அவ்வளவுதான்!",
-  setupSave:"Save செய்", setupDismiss:"இப்போது வேண்டாம்", setupDone:"சூப்பர் Prithosh! 🎉 Gemini key save ஆயிடுச்சு — இனி நீங்கள் பேசுவதற்கு உண்மையான AI போல சரியாக பதில் சொல்வேன். எதுவும் கேளுங்கள்!", setupEmpty:"முதலில் key-ஐ paste செய்து, பிறகு Save அழுத்துங்கள்.",
+  setupSave:"Save செய்", setupDismiss:"இப்போது வேண்டாம்", setupDone:function(n){ return "சூப்பர்" + (n ? " " + n : "") + "! 🎉 Gemini key save ஆயிடுச்சு — இனி நீங்கள் பேசுவதற்கு உண்மையான AI போல சரியாக பதில் சொல்வேன். எதுவும் கேளுங்கள்!"; }, setupEmpty:function(){ return "முதலில் key-ஐ paste செய்து, பிறகு Save அழுத்துங்கள்."; },
   deployTitle:"Google இலவச domain-இல் deploy செய்யுங்கள்",
   deploySteps:["Firebase Console-இல் உங்கள் Google கணக்கில் உள்நுழையுங்கள்.","புதிய project உருவாக்கி, Hosting-ஐ இயக்குங்கள்.","இந்தப் பக்கத்தை <code>index.html</code> கோப்பாக download செய்யுங்கள் (கீழே உள்ள பொத்தான்).","Hosting-இல் அந்தக் கோப்பை upload/deploy செய்யுங்கள்.","<code>unga-peru.web.app</code> போன்ற இலவச link கிடைக்கும் — Google-இல் நேரடியாகத் திறக்கும்."],
   downloadApp:"index.html download செய்",
@@ -810,7 +889,7 @@ tamil: {
   deployHint:"Chat-இல் website உருவாக்கி deploy செய்ய சொன்னால், Quanta site தயார் செய்து Deploy பொத்தானைக் காட்டும். PIN உங்கள் browser-இல் சேமிக்கப்படும்.",
   deployReady:"Site தயார்! கீழே உள்ள Deploy பொத்தானை அழுத்துங்கள், live link தருகிறேன். 🚀",
   deployDone:function(u,r){ return "Deploy ஆயிடுச்சு! 🎉\n\n🌐 Live link: " + u + "\n📦 GitHub repo: " + r + "\n\nLink திறக்க சில வினாடிகள் ஆகலாம்."; },
-  deployNotConfigured:"Deploy setup இன்னும் முடியவில்லை — backend-இல் GitHub/Vercel tokens + PIN set செய்தால்தான் நான் நேரடியாக deploy செய்ய முடியும். Setup முடிந்ததும் இந்தப் பொத்தான் வேலை செய்யும்.",
+  deployNotConfigured:function(){ return "Deploy setup இன்னும் முடியவில்லை — backend-இல் GitHub/Vercel tokens + PIN set செய்தால்தான் நான் நேரடியாக deploy செய்ய முடியும். Setup முடிந்ததும் இந்தப் பொத்தான் வேலை செய்யும்."; },
   deployWrongPin:"PIN சரியில்லை. Settings-இல் சரியான deploy PIN போட்டு மீண்டும் முயற்சி செய்யுங்கள்.",
   deployFailed:function(m){ return "Deploy செய்ய முடியவில்லை: " + m + "\nமீண்டும் முயற்சி செய்யுங்கள்."; },
   sessionNote:"அரட்டைகள், இலக்குகள், யோசனைகள், குறிப்புகள், நினைவு, மொழி எல்லாம் இந்த browser-இல் சேமிக்கப்படும் (localStorage). Refresh செய்தாலும் இருக்கும். Gemini key-உம் இந்த browser-இலேயே சேமிக்கப்படும்.",
@@ -824,6 +903,19 @@ tamil: {
   typeInCall:"மைக் இல்லையா? இங்கே தட்டச்சு செய்யுங்கள்…", typeSend:"அனுப்பு",
   callWith:function(a){ return a + "-உடன் குரல் அழைப்பு"; },
   railTip:"மேலே மொழியை மாற்றினால் முழு interface-உம் மாறிவிடும்.",
+  authWelcome:"Quanta-க்கு வருக!", authSub:"உங்கள் தனிப்பட்ட அரட்டைகளைப் பார்க்க, முதலில் login செய்யுங்கள். உங்கள் ID-இல் login செய்தால் மட்டுமே உங்கள் அரட்டைகள் தெரியும்.",
+  signIn:"Sign in", createAccount:"Create account", authName:"உங்கள் பெயர்", authNamePh:"உங்கள் பெயரைப் போடுங்கள்",
+  authId:"Email அல்லது username", authIdPh:"Email / username போடுங்கள்", authPw:"Password", authPwPh:"Password போடுங்கள்",
+  authPwNewPh:"புதிய password (6+ எழுத்துகள்)", showPw:"காட்டு", hidePw:"மறை", rememberMe:"என்னை நினைவில் வை",
+  googleBtn:"Google-இல் sign in செய்", googlePending:"Google sign-in setup இன்னும் முடியவில்லை. இப்போது account create செய்து / sign in செய்து பயன்படுத்துங்கள் — Google option விரைவில் வரும்.",
+  authNote:"🔒 Account இந்த phone/browser-இலேயே save ஆகும் (server sync இன்னும் இல்லை). Password பாதுகாப்பாக hash செய்தே save ஆகும். வேறு யாராவது இந்த link-ஐ திறந்தால், அவர்கள் account-இல் உங்கள் அரட்டைகள் தெரியாது.",
+  authErrFill:"எல்லாவற்றையும் நிரப்புங்கள்.", authErrPwShort:"Password கொஞ்சம் பெரிதாக போடுங்கள் — குறைந்தது 6 எழுத்துகள்.",
+  authErrExists:"இந்த email/username-இல் ஏற்கனவே account உள்ளது. Sign in செய்யுங்கள்.",
+  authErrWrong:"Email/username அல்லது password சரியில்லை. மீண்டும் check செய்யுங்கள்.",
+  authErrNoAccount:"இந்த ID-இல் account இல்லை. முதலில் Create account செய்யுங்கள்.",
+  authChecking:"Check செய்து கொண்டிருக்கிறேன்…", logout:"Log out", signedInAs:"Login ஆகியிருக்கிறீர்கள்",
+  authWelcomeBack:function(n){ return "வணக்கம், " + n + "! Login ஆயிடுச்சு 🎉"; },
+  authCreated:function(n){ return "Account create ஆயிடுச்சு, " + n + "! 🎉 உங்கள் பழைய அரட்டைகள் எல்லாம் இந்த account-க்குள் வந்துவிட்டது."; },
   untitled:"புதிய அரட்டை"
 }
 };
@@ -838,12 +930,17 @@ var LANGS = [
    the language choice persist in this browser across refreshes.
    The Gemini key is saved only in this browser (localStorage)
    and sent only to Google Gemini API. */
-var STORAGE_KEY = "quanta-state-v1";
+var STORAGE_KEY = "quanta-state-v1"; /* legacy pre-login shared data */
 var LANG_KEY = "quanta-language";
+var ACCOUNTS_KEY = "quanta-accounts-v1";
+var SESSION_KEY = "quanta-session-v1";
+var currentAccount = null;   /* {id,name,identifier,provider} when logged in */
+var authMode = "signin", authError = "", authBusy = false, authShowPw = false;
+function accountStorageKey(id){ return "quanta-state-v1:" + id; }
 var uid = 1;
 var state = {
   view:"chat",
-  settings:{ assistantName:"Quanta", userName:"Prithosh", language:"tanglish", style:"friendly", theme:"system", apiKey:"", apiModel:"gemini-2.5-flash", apiModelVerified:false, apiConfigCache:{}, deployPin:"" },
+  settings:{ assistantName:"Quanta", userName:"", language:"tanglish", style:"friendly", theme:"system", apiKey:"", apiModel:"gemini-2.5-flash", apiModelVerified:false, apiConfigCache:{}, deployPin:"" },
   conversations:[{ id:uid++, title:"", messages:[] }],
   activeConvId:1,
   goals:[], ideas:[], library:[], memories:[],
@@ -853,21 +950,35 @@ var state = {
 state.activeConvId = state.conversations[0].id;
 function saveState(){
   try {
+    localStorage.setItem(LANG_KEY, state.settings.language);
+    if (!currentAccount) return; /* never write personal data while logged out */
     var set = {};
     for (var k in state.settings) set[k] = state.settings[k];
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    localStorage.setItem(accountStorageKey(currentAccount.id), JSON.stringify({
       settings:set,
       conversations:state.conversations,
       activeConvId:state.activeConvId,
       goals:state.goals, ideas:state.ideas,
       library:state.library, memories:state.memories
     }));
-    localStorage.setItem(LANG_KEY, state.settings.language);
   } catch (err) { /* storage unavailable (private mode etc.) — app still works for the session */ }
 }
-function loadState(){
+function resetPersonalState(){
+  var lang = state.settings.language, theme = state.settings.theme;
+  state.settings = { assistantName:"Quanta", userName:"", language:lang, style:"friendly", theme:theme, apiKey:"", apiModel:"gemini-2.5-flash", apiModelVerified:false, apiConfigCache:{}, deployPin:"" };
+  state.conversations = [{ id:1, title:"", messages:[] }];
+  state.activeConvId = 1;
+  state.goals = []; state.ideas = []; state.library = []; state.memories = [];
+  state.libQuery = ""; state.chatQuery = ""; state.drawerQuery = "";
+  state.drawerOpen = false; state.typing = false; state.dictating = false;
+  state.backendAi = null; state.aiSetupShow = false; state.aiSetupDismissed = false;
+  state.streamText = ""; state.streamConvId = null; state.view = "chat";
+  uid = 2;
+}
+function loadState(storageKey){
+  resetPersonalState();
   try {
-    var raw = localStorage.getItem(STORAGE_KEY);
+    var raw = storageKey ? localStorage.getItem(storageKey) : null;
     if (raw) {
       var data = JSON.parse(raw);
       if (data && typeof data === "object") {
@@ -927,8 +1038,153 @@ function loadState(){
     state.settings.apiModelVerified = true;
   }
 }
-loadState();
+/* ---------------- Accounts & login ----------------
+   Local accounts on this device/browser. Passwords are stored only
+   as SHA-256(salt + password) hashes — never plain, never logged.
+   Each account's chats/goals/ideas/library/memory/settings live
+   under its own storage key, so accounts cannot see each other. */
+function loadAccounts(){
+  try {
+    var raw = localStorage.getItem(ACCOUNTS_KEY);
+    var arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr.filter(function(a){ return a && a.id && a.identifier; }) : [];
+  } catch (err) { return []; }
+}
+function saveAccounts(list){
+  try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list)); } catch (err) {}
+}
+function randomHex(bytes){
+  var buf = new Uint8Array(bytes);
+  if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(buf);
+  else for (var i=0;i<bytes;i++) buf[i] = Math.floor(Math.random()*256);
+  return Array.prototype.map.call(buf, function(b){ return ("0"+b.toString(16)).slice(-2); }).join("");
+}
+function hashPassword(salt, password){
+  var text = salt + ":" + password;
+  if (window.crypto && crypto.subtle && window.TextEncoder) {
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function(buf){
+      return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ("0"+b.toString(16)).slice(-2); }).join("");
+    });
+  }
+  /* Very old browser fallback: still never store the plain password. */
+  var h1 = 5381, h2 = 52711;
+  for (var i=0;i<text.length;i++){ var c = text.charCodeAt(i); h1 = ((h1*33) ^ c) >>> 0; h2 = ((h2*31) + c) >>> 0; }
+  return Promise.resolve("fallback-" + h1.toString(16) + "-" + h2.toString(16));
+}
+function findAccount(identifier){
+  var id = String(identifier || "").trim().toLowerCase();
+  var list = loadAccounts();
+  for (var i=0;i<list.length;i++) if (list[i].identifier === id) return list[i];
+  return null;
+}
+function migrateLegacyData(accountId){
+  /* First account created on this device inherits the pre-login
+     chats/settings/Gemini key, then the shared copy is cleared. */
+  try {
+    var legacy = localStorage.getItem(STORAGE_KEY);
+    if (legacy && !localStorage.getItem(accountStorageKey(accountId))) {
+      localStorage.setItem(accountStorageKey(accountId), legacy);
+    }
+    if (legacy) localStorage.removeItem(STORAGE_KEY);
+  } catch (err) {}
+}
+function startSession(account, remember){
+  var session = { accountId: account.id, token: randomHex(24),
+    expiresAt: Date.now() + (remember ? 30*24*3600*1000 : 12*3600*1000) };
+  try {
+    if (remember) { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); sessionStorage.removeItem(SESSION_KEY); }
+    else { sessionStorage.setItem(SESSION_KEY, JSON.stringify(session)); localStorage.removeItem(SESSION_KEY); }
+  } catch (err) {}
+}
+function clearSession(){
+  try { localStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_KEY); } catch (err) {}
+}
+function restoreSession(){
+  var raw = null;
+  try { raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY); } catch (err) {}
+  if (!raw) return null;
+  try {
+    var session = JSON.parse(raw);
+    if (!session || !session.accountId || !session.token || session.expiresAt < Date.now()) { clearSession(); return null; }
+    var list = loadAccounts();
+    for (var i=0;i<list.length;i++) if (list[i].id === session.accountId) return list[i];
+    clearSession(); return null;
+  } catch (err) { clearSession(); return null; }
+}
+function enterApp(account){
+  currentAccount = { id:account.id, name:account.name, identifier:account.identifier, provider:account.provider || "local" };
+  authError = ""; authBusy = false;
+  loadState(accountStorageKey(account.id));
+  if (account.name) state.settings.userName = account.name;
+  render(true);
+  setTimeout(checkBackendAi, 600);
+}
+function logout(){
+  if (typeof closeCall === "function" && typeof call !== "undefined" && call) closeCall();
+  saveState();
+  clearSession();
+  currentAccount = null;
+  authMode = "signin"; authError = ""; authShowPw = false;
+  resetPersonalState();
+  render(true);
+}
+function createAccount(name, identifier, password, remember){
+  var idKey = String(identifier || "").trim().toLowerCase();
+  if (findAccount(idKey)) return Promise.reject(new Error("exists"));
+  var salt = randomHex(16);
+  return hashPassword(salt, password).then(function(hash){
+    var list = loadAccounts();
+    var isFirst = list.length === 0;
+    var account = { id:"acc-" + randomHex(8), name:String(name||"").trim(), identifier:idKey,
+      provider:"local", salt:salt, hash:hash, createdAt:Date.now() };
+    list.push(account); saveAccounts(list);
+    if (isFirst) migrateLegacyData(account.id);
+    startSession(account, remember);
+    return account;
+  });
+}
+function signIn(identifier, password, remember){
+  var account = findAccount(identifier);
+  if (!account) return Promise.reject(new Error("noaccount"));
+  if (account.provider === "google") return Promise.reject(new Error("wrong"));
+  return hashPassword(account.salt, password).then(function(hash){
+    if (hash !== account.hash) throw new Error("wrong");
+    startSession(account, remember);
+    return account;
+  });
+}
+function googleAccount(profile){
+  var idKey = String(profile.email || profile.sub || "").trim().toLowerCase();
+  var existing = findAccount(idKey);
+  if (existing) { startSession(existing, true); return existing; }
+  var list = loadAccounts();
+  var isFirst = list.length === 0;
+  var account = { id:"acc-" + randomHex(8), name:profile.name || idKey, identifier:idKey,
+    provider:"google", googleSub:profile.sub || "", createdAt:Date.now() };
+  list.push(account); saveAccounts(list);
+  if (isFirst) migrateLegacyData(account.id);
+  startSession(account, true);
+  return account;
+}
+function bootAuth(){
+  try {
+    var savedLang = localStorage.getItem(LANG_KEY);
+    if (savedLang && STRINGS[savedLang]) state.settings.language = savedLang;
+  } catch (err) {}
+  var account = restoreSession();
+  if (account) {
+    currentAccount = { id:account.id, name:account.name, identifier:account.identifier, provider:account.provider || "local" };
+    loadState(accountStorageKey(account.id));
+    if (account.name) state.settings.userName = account.name;
+  } else {
+    resetPersonalState();
+  }
+}
+bootAuth();
 function s(){ return STRINGS[state.settings.language]; }
+function displayName(){
+  return (currentAccount && currentAccount.name) || state.settings.userName || "";
+}
 function activeConv(){
   for (var i=0;i<state.conversations.length;i++) if (state.conversations[i].id===state.activeConvId) return state.conversations[i];
   return state.conversations[0];
@@ -959,7 +1215,7 @@ function tryMath(text){
 function localReply(raw){
   var lang = state.settings.language;
   var t = " " + raw.toLowerCase().trim() + " ";
-  var name = state.settings.userName || "";
+  var name = displayName();
   var a = state.settings.assistantName || "Quanta";
   var now = new Date();
   var timeStr = now.toLocaleTimeString(lang==="tamil" ? "ta-IN" : "en-IN", {hour:"numeric", minute:"2-digit"});
@@ -1405,7 +1661,7 @@ function aiReply(history,userText,onToken,opts){
   var key=state.settings.apiKey.trim();
   var langName=state.settings.language==="tamil"?"Tamil (Tamil script)":state.settings.language==="english"?"English":"Tanglish (Tamil written in English letters, friendly spoken style)";
   var mem=state.memories.map(function(m){return "- "+m.text;}).join("\n");
-  var system="You are "+state.settings.assistantName+", a warm personal assistant"+(state.settings.userName?" for "+state.settings.userName:"")+
+  var system="You are "+state.settings.assistantName+", a warm personal assistant"+(displayName()?" for "+displayName()+". Address the user as "+displayName():"")+
     ". Reply in the same language and script the user writes in (Tanglish stays Tanglish, Tamil stays Tamil, English stays English); default to "+langName+" if unclear. Answer the actual question directly. Keep replies helpful and natural"+
     (state.settings.style==="short"?", and short.":state.settings.style==="detailed"?", with useful detail.":".")+
     ((opts&&opts.voice)?" This is a live voice call: reply conversationally in 1-3 short sentences unless the user asks for detail. No markdown, lists, links or code — only words meant to be spoken aloud.":"")+
@@ -1509,7 +1765,7 @@ function runDeploy(btn, html, title){
     });
   }).then(function(r){
     if (r.data && r.data.ok) finish(st.deployDone(r.data.url, r.data.repo));
-    else if (r.data && r.data.error === "deploy_not_configured") finish(st.deployNotConfigured);
+    else if (r.data && r.data.error === "deploy_not_configured") finish(st.deployNotConfigured(displayName()));
     else if (r.data && r.data.error === "wrong_pin") {
       state.settings.deployPin = ""; saveState(); finish(st.deployWrongPin);
     } else finish(st.deployFailed((r.data && r.data.message) || ("HTTP " + r.status)));
@@ -1572,6 +1828,9 @@ function drawerHTML(){
       '<h3 class="drawer-label">' + esc(st.chatHistory) + '</h3>' +
       '<div class="conv-list">' + (list || '<p class="no-chats">' + esc(st.noChatResults) + '</p>') + '</div>' +
       '<nav class="drawer-nav" aria-label="Main">' + nav + '</nav>' +
+      (currentAccount ? '<div class="drawer-account"><div class="who">' + esc(st.signedInAs) +
+        '<span>' + esc(currentAccount.name || currentAccount.identifier) + ' · ' + esc(currentAccount.identifier) + '</span></div>' +
+        '<button type="button" class="logout-btn" data-logout>' + esc(st.logout) + '</button></div>' : '') +
     '</aside>';
 }
 function hamburgerHTML(){
@@ -1660,12 +1919,119 @@ function mascotHTML(cls){
     '<ellipse class="qb-paw qb-paw-r" cx="76" cy="90" rx="9" ry="6.5"/>' +
   '</svg></span>';
 }
+
+/* ---------------- Login screen ---------------- */
+function loginHTML(){
+  var st = s(), isCreate = authMode === "create";
+  return '<div class="login-screen"><div class="login-card">' +
+    '<div class="login-buddy">' + mascotHTML("qbuddy-login") + '</div>' +
+    '<h1>Quanta</h1><p class="login-sub"><strong>' + esc(st.authWelcome) + '</strong><br>' + esc(st.authSub) + '</p>' +
+    langSegHTML() +
+    '<div class="auth-tabs" role="tablist">' +
+      '<button type="button" role="tab" data-auth-tab="signin" aria-selected="' + (!isCreate) + '">' + esc(st.signIn) + '</button>' +
+      '<button type="button" role="tab" data-auth-tab="create" aria-selected="' + isCreate + '">' + esc(st.createAccount) + '</button>' +
+    '</div>' +
+    '<div class="auth-error' + (authError ? ' show' : '') + '" role="alert">' + esc(authError) + '</div>' +
+    '<form id="authForm" novalidate>' +
+      (isCreate ?
+        '<div class="field"><label for="authName">' + esc(st.authName) + '</label>' +
+        '<input id="authName" autocomplete="name" placeholder="' + esc(st.authNamePh) + '" /></div>' : '') +
+      '<div class="field"><label for="authId">' + esc(st.authId) + '</label>' +
+        '<input id="authId" autocomplete="username" autocapitalize="none" placeholder="' + esc(st.authIdPh) + '" /></div>' +
+      '<div class="field"><label for="authPw">' + esc(st.authPw) + '</label>' +
+        '<div class="pw-wrap"><input id="authPw" type="' + (authShowPw ? 'text' : 'password') + '" autocomplete="' + (isCreate ? 'new-password' : 'current-password') + '" placeholder="' + esc(isCreate ? st.authPwNewPh : st.authPwPh) + '" />' +
+        '<button type="button" class="pw-toggle" id="authPwToggle">' + esc(authShowPw ? st.hidePw : st.showPw) + '</button></div></div>' +
+      '<div class="auth-row"><label class="remember"><input type="checkbox" id="authRemember" checked />' + esc(st.rememberMe) + '</label></div>' +
+      '<button type="submit" class="primary auth-submit" id="authSubmit"' + (authBusy ? ' disabled' : '') + '>' +
+        esc(authBusy ? st.authChecking : (isCreate ? st.createAccount : st.signIn)) + '</button>' +
+    '</form>' +
+    '<div class="auth-or">OR</div>' +
+    '<button type="button" class="google-btn" id="googleBtn"><span class="google-g" aria-hidden="true">G</span>' + esc(st.googleBtn) + '</button>' +
+    '<div id="googleBtnSlot" style="display:flex;justify-content:center;margin-top:10px"></div>' +
+    '<p class="auth-note">' + esc(st.authNote) + '</p>' +
+  '</div></div>';
+}
+function authFail(msg){ authBusy = false; authError = msg; mascotError(); render(true); }
+function bindAuth(){
+  all("[data-lang]").forEach(function(b){
+    b.addEventListener("click", function(){
+      state.settings.language = b.getAttribute("data-lang");
+      try { localStorage.setItem(LANG_KEY, state.settings.language); } catch (err) {}
+      authError = ""; render(true);
+    });
+  });
+  all("[data-auth-tab]").forEach(function(b){
+    b.addEventListener("click", function(){
+      authMode = b.getAttribute("data-auth-tab"); authError = ""; authShowPw = false; render(true);
+    });
+  });
+  on(document.getElementById("authPwToggle"), "click", function(){
+    authShowPw = !authShowPw;
+    var pw = document.getElementById("authPw");
+    if (pw) { var v = pw.value; render(true);
+      var pw2 = document.getElementById("authPw"); if (pw2) { pw2.value = v; pw2.focus(); } }
+  });
+  on(document.getElementById("authForm"), "submit", function(e){
+    e.preventDefault();
+    if (authBusy) return;
+    var st = s(), isCreate = authMode === "create";
+    var nameEl = document.getElementById("authName");
+    var name = nameEl ? nameEl.value.trim() : "";
+    var identifier = document.getElementById("authId").value.trim();
+    var password = document.getElementById("authPw").value;
+    var remember = document.getElementById("authRemember").checked;
+    if (!identifier || !password || (isCreate && !name)) { authFail(st.authErrFill); return; }
+    if (isCreate && password.length < 6) { authFail(st.authErrPwShort); return; }
+    authBusy = true; authError = ""; render(true);
+    var job = isCreate ? createAccount(name, identifier, password, remember)
+                       : signIn(identifier, password, remember);
+    job.then(function(account){
+      enterApp(account);
+      toast(isCreate ? s().authCreated(account.name || identifier) : s().authWelcomeBack(account.name || identifier));
+    }).catch(function(err){
+      var code = err && err.message;
+      authFail(code === "exists" ? s().authErrExists :
+               code === "noaccount" ? s().authErrNoAccount : s().authErrWrong);
+    });
+  });
+  on(document.getElementById("googleBtn"), "click", startGoogleSignIn);
+}
+function startGoogleSignIn(){
+  var clientId = (window.QUANTA_GOOGLE_CLIENT_ID || "").trim();
+  if (!clientId) { authFail(s().googlePending); return; }
+  function init(){
+    if (!window.google || !google.accounts || !google.accounts.id) { authFail(s().googlePending); return; }
+    google.accounts.id.initialize({ client_id: clientId, callback: function(resp){
+      try {
+        var payload = JSON.parse(atob(String(resp.credential).split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
+        var account = googleAccount({ sub:payload.sub, email:payload.email, name:payload.name });
+        enterApp(account);
+        toast(s().authWelcomeBack(account.name || account.identifier));
+      } catch (err) { authFail(s().authErrWrong); }
+    }});
+    var slot = document.getElementById("googleBtnSlot");
+    if (slot) { slot.innerHTML = ""; google.accounts.id.renderButton(slot, { theme:"outline", size:"large", width:320 }); }
+    google.accounts.id.prompt();
+  }
+  if (window.google && google.accounts) { init(); return; }
+  var script = document.createElement("script");
+  script.src = "https://accounts.google.com/gsi/client";
+  script.async = true; script.onload = init;
+  script.onerror = function(){ authFail(s().googlePending); };
+  document.head.appendChild(script);
+}
+
 function render(noSave){
   var st = s(), a = state.settings.assistantName || "Quanta";
   document.documentElement.lang = state.settings.language === "tamil" ? "ta" : "en";
   document.title = a;
   if (state.settings.theme === "system") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme", state.settings.theme);
+  if (!currentAccount) {
+    document.getElementById("app").innerHTML = loginHTML();
+    bindAuth();
+    return;
+  }
   if (!noSave) saveState();
 
   var navHTML = NAV.map(function(n){
@@ -1731,7 +2097,7 @@ function aiSetupCardHTML(){
     '</form></div>';
 }
 function checkBackendAi(){
-  if (state.settings.apiKey.trim()) return;
+  if (!currentAccount || state.settings.apiKey.trim()) return;
   var base = (window.QUANTA_API_BASE || "").replace(/\/+$/, "");
   if (!base || !window.fetch) return;
   var ctrl = ("AbortController" in window) ? new AbortController() : null;
@@ -1769,7 +2135,7 @@ function chatHTML(){
   var msgs;
   if (!conv.messages.length && !state.typing) {
     msgs = '<div class="hero"><div class="hero-buddy">' + mascotHTML("qbuddy-hero") + '</div>' +
-      '<h3>' + esc(st.welcomeTitle(state.settings.userName)) + '</h3>' +
+      '<h3>' + esc(st.welcomeTitle(displayName())) + '</h3>' +
       '<p>' + esc(st.welcomeBody(a)) + '</p>' +
       '<div class="hero-actions"><button type="button" class="hero-call" data-call>' + icon("phone") + esc(st.voiceCallBtn) + '</button></div></div>' +
       '<div class="suggest">' + st.suggestions.map(function(x){
@@ -1945,7 +2311,7 @@ function memoryHTML(){
     '<form class="card" id="memForm"><h3>' + esc(st.memoryTitle) + '</h3><p class="hint">' + esc(st.memorySub) + '</p>' +
       '<div class="field"><input id="memInput" placeholder="' + esc(st.memPh) + '" aria-label="' + esc(st.memPh) + '" autocomplete="off" /></div>' +
       '<button type="submit" class="primary">' + icon("brain") + esc(st.addMemory) + '</button>' +
-      '<div class="starters">' + st.memStarters.map(function(x){ return '<button type="button" class="chip" data-fill="memInput" data-value="' + esc(x) + '">' + esc(x) + '</button>'; }).join("") + '</div>' +
+      '<div class="starters">' + st.memStarters(displayName()).map(function(x){ return '<button type="button" class="chip" data-fill="memInput" data-value="' + esc(x) + '">' + esc(x) + '</button>'; }).join("") + '</div>' +
     '</form>' + items + '</div>';
 }
 
@@ -1958,6 +2324,9 @@ function settingsHTML(){
       '</select></div>';
   }
   return '<div class="wrap">' +
+    (currentAccount ? '<div class="card"><h3>' + esc(st.signedInAs) + '</h3>' +
+      '<p class="hint">' + esc(currentAccount.name || currentAccount.identifier) + ' · ' + esc(currentAccount.identifier) + '</p>' +
+      '<button type="button" class="logout-btn" data-logout style="width:auto;padding:11px 22px">' + esc(st.logout) + '</button></div>' : '') +
     '<div class="card"><h3>' + esc(st.settingsTitle) + '</h3><p class="hint">' + esc(st.settingsSub) + '</p>' +
       '<div class="row">' +
         '<div class="field"><label for="setAssistant">' + esc(st.assistantName) + '</label><input id="setAssistant" value="' + esc(set.assistantName) + '" autocomplete="off" /></div>' +
@@ -2059,6 +2428,9 @@ function bindCommon(){
   all("[data-call]").forEach(function(b){
     b.addEventListener("click", openCall);
   });
+  all("[data-logout]").forEach(function(b){
+    b.addEventListener("click", logout);
+  });
   all("[data-fill]").forEach(function(b){
     b.addEventListener("click", function(){
       var input = document.getElementById(b.getAttribute("data-fill"));
@@ -2083,7 +2455,7 @@ function bindChat(){
     e.preventDefault();
     var keyInput = document.getElementById("aiSetupKey");
     var key = keyInput ? keyInput.value.trim() : "";
-    if (!key) { toast(s().setupEmpty); if (keyInput) keyInput.focus(); return; }
+    if (!key) { toast(s().setupEmpty(displayName())); if (keyInput) keyInput.focus(); return; }
     var btn=document.querySelector("#aiSetupForm button[type=submit]");
     if(btn){btn.disabled=true;btn.textContent="Checking…";}
     testGeminiKey(key).then(function(){
@@ -2094,7 +2466,7 @@ function bindChat(){
       }
       if (keyInput) keyInput.value = "";
       state.aiSetupShow = false;
-      activeConv().messages.push({ role:"assistant", text:s().setupDone });
+      activeConv().messages.push({ role:"assistant", text:s().setupDone(displayName()) });
       saveState(); render();
     }).catch(function(err){
       mascotError();
@@ -2265,6 +2637,13 @@ function bindSettings(){
   }
   bindText("setAssistant", "assistantName", false);
   bindText("setUser", "userName", false);
+  on(document.getElementById("setUser"), "input", function(e){
+    if (!currentAccount) return;
+    currentAccount.name = e.target.value.trim();
+    var list = loadAccounts();
+    list.forEach(function(a){ if (a.id === currentAccount.id) a.name = currentAccount.name; });
+    saveAccounts(list);
+  });
   bindText("setApiKey", "apiKey", false);
   bindText("setApiModel", "apiModel", false);
   ["setApiKey","setApiModel"].forEach(function(id){
@@ -2375,7 +2754,7 @@ function dictate(input){
 /* ---------------- Voice call ---------------- */
 var call = null;
 function openCall(){
-  if (call) return;
+  if (call || !currentAccount) return;
   var st = s(), a = state.settings.assistantName || "Quanta";
   call = { phase:"listening", muted:false, speaker:true, seconds:0, rec:null, line:"", timer:null, alive:true, restartTimer:null, errors:0, turn:0 };
   var overlay = document.createElement("div");
@@ -2579,7 +2958,7 @@ function closeCall(){
 try { history.replaceState({view:"chat"},"","#chat"); } catch(err){}
 render(true);
 /* Deferred so it never delays first paint or the first reply. */
-setTimeout(checkBackendAi, 1200);
+if (currentAccount) setTimeout(checkBackendAi, 1200);
 </script>
 </body>
 </html>
